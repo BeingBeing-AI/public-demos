@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice-first Group Chat Demo</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: rgba(18, 24, 46, 0.78);
+      --panel-2: rgba(27, 35, 67, 0.88);
+      --line: rgba(255,255,255,0.08);
+      --text: #f7f8ff;
+      --muted: #98a2c8;
+      --pink: #ff6bb5;
+      --purple: #8d7dff;
+      --cyan: #55d6ff;
+      --yellow: #ffd66b;
+      --green: #63f5b2;
+      --shadow: 0 24px 80px rgba(0,0,0,.38);
+      --radius: 28px;
+      --pixel-shadow: inset -2px -2px 0 rgba(0,0,0,.18), inset 2px 2px 0 rgba(255,255,255,.05);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(141,125,255,.22), transparent 32%),
+        radial-gradient(circle at 80% 15%, rgba(85,214,255,.18), transparent 28%),
+        radial-gradient(circle at 50% 100%, rgba(255,107,181,.16), transparent 40%),
+        linear-gradient(180deg, #080c18 0%, #10172d 100%);
+      color: var(--text);
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+
+    .board {
+      width: 1480px;
+      max-width: 100%;
+      display: grid;
+      grid-template-columns: 410px minmax(320px, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    .note {
+      background: rgba(8, 12, 24, 0.68);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      padding: 24px;
+      backdrop-filter: blur(20px);
+      box-shadow: var(--shadow);
+    }
+
+    .note h1 {
+      font-size: 34px;
+      line-height: 1.05;
+      margin: 0 0 12px;
+      letter-spacing: -.03em;
+    }
+
+    .note p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.65;
+      font-size: 15px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .chip {
+      padding: 10px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.08);
+      color: #d6dcff;
+      font-size: 13px;
+    }
+
+    .phone-shell {
+      justify-self: center;
+      width: 390px;
+      max-width: 100%;
+      padding: 16px;
+      border-radius: 44px;
+      background: linear-gradient(180deg, #2a3156 0%, #131827 100%);
+      box-shadow: 0 38px 120px rgba(0,0,0,.52);
+      border: 1px solid rgba(255,255,255,.15);
+    }
+
+    .phone {
+      position: relative;
+      min-height: 844px;
+      overflow: hidden;
+      border-radius: 32px;
+      background:
+        radial-gradient(circle at top center, rgba(141,125,255,.18), transparent 22%),
+        linear-gradient(180deg, #0a1020 0%, #0c1121 100%);
+      border: 1px solid rgba(255,255,255,.07);
+    }
+
+    .statusbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 22px 8px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: .01em;
+    }
+
+    .dynamic-island {
+      position: absolute;
+      left: 50%;
+      top: 12px;
+      transform: translateX(-50%);
+      width: 126px;
+      height: 34px;
+      border-radius: 18px;
+      background: #05070c;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+    }
+
+    .screen {
+      padding: 18px 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .topcard, .voice-card, .queue, .dock, .bubble {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(20px);
+      box-shadow: var(--shadow);
+    }
+
+    .topcard {
+      padding: 16px;
+      border-radius: 26px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .group-stack {
+      position: relative;
+      width: 78px;
+      height: 54px;
+    }
+
+    .mini-avatar {
+      position: absolute;
+      width: 46px;
+      height: 46px;
+      border-radius: 16px;
+      border: 2px solid rgba(255,255,255,.18);
+      box-shadow: 0 10px 20px rgba(0,0,0,.35);
+      overflow: hidden;
+    }
+
+    .mini-avatar.a { left: 0; top: 6px; background: linear-gradient(180deg, #ffca80 0%, #ff8b6b 100%); }
+    .mini-avatar.b { left: 18px; top: 0; background: linear-gradient(180deg, #88b5ff 0%, #6f7cff 100%); }
+    .mini-avatar.c { left: 34px; top: 8px; background: linear-gradient(180deg, #84ffd4 0%, #42d0ff 100%); }
+
+    .topcard h2 {
+      margin: 0 0 6px;
+      font-size: 19px;
+      letter-spacing: -.02em;
+    }
+
+    .topcard p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .pill {
+      padding: 10px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.08);
+      color: #dce2ff;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .glow-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--green);
+      box-shadow: 0 0 0 6px rgba(99,245,178,.12), 0 0 18px rgba(99,245,178,.85);
+    }
+
+    .voice-card {
+      border-radius: 34px;
+      padding: 18px;
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 0, rgba(141,125,255,.12), transparent 32%),
+        linear-gradient(180deg, rgba(18,24,46,.95), rgba(14,20,39,.95));
+    }
+
+    .voice-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, transparent, rgba(255,255,255,.02));
+      pointer-events: none;
+    }
+
+    .voice-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .voice-header .left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .14em;
+      color: #d4b8ff;
+      text-transform: uppercase;
+    }
+
+    .sub {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .speaker-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .avatar-duo {
+      position: relative;
+      width: 176px;
+      height: 138px;
+    }
+
+    .halo {
+      position: absolute;
+      inset: 10px 8px 0;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(141,125,255,.24), transparent 60%);
+      filter: blur(8px);
+      animation: breathe 2.4s ease-in-out infinite;
+    }
+
+    .avatar {
+      position: absolute;
+      width: 104px;
+      height: 104px;
+      border-radius: 28px;
+      border: 3px solid rgba(255,255,255,.16);
+      box-shadow: 0 20px 30px rgba(0,0,0,.28), var(--pixel-shadow);
+      overflow: hidden;
+      image-rendering: pixelated;
+    }
+
+    .avatar.child {
+      left: 4px;
+      top: 24px;
+      background: linear-gradient(180deg, #ffd38e 0%, #ff9c6b 100%);
+      transform: rotate(-7deg);
+    }
+
+    .avatar.robot {
+      right: 2px;
+      top: 8px;
+      background: linear-gradient(180deg, #93e1ff 0%, #7b7cff 100%);
+      transform: rotate(7deg);
+    }
+
+    .pixel-face {
+      position: absolute;
+      inset: 0;
+    }
+
+    .pixel-face span {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: #2d2133;
+      box-shadow: var(--pixel-shadow);
+    }
+
+    .child .hair { width: 72px; height: 24px; left: 16px; top: 14px; background: #7a3d2d; border-radius: 10px; }
+    .child .eye1 { left: 25px; top: 42px; }
+    .child .eye2 { right: 25px; top: 42px; }
+    .child .cheek1, .child .cheek2 { width: 10px; height: 10px; top: 58px; background: #ff7b92; }
+    .child .cheek1 { left: 18px; }
+    .child .cheek2 { right: 18px; }
+    .child .mouth { width: 26px; height: 10px; left: 39px; top: 66px; background: #8a3241; border-radius: 8px; }
+
+    .robot .headband { width: 70px; height: 16px; left: 17px; top: 18px; background: #2d396f; border-radius: 8px; }
+    .robot .eye1, .robot .eye2 { top: 40px; background: #a6f5ff; box-shadow: 0 0 12px rgba(166,245,255,.7); }
+    .robot .eye1 { left: 22px; }
+    .robot .eye2 { right: 22px; }
+    .robot .mouth { width: 30px; height: 8px; left: 37px; top: 66px; background: #152d4f; border-radius: 5px; }
+    .robot .antenna { width: 10px; height: 22px; left: 47px; top: -4px; background: #cceaff; border-radius: 6px; }
+    .robot .antenna-dot { width: 12px; height: 12px; left: 46px; top: -10px; background: #ff6bb5; border-radius: 999px; box-shadow: 0 0 10px rgba(255,107,181,.75); }
+
+    .speaker-name {
+      text-align: center;
+    }
+
+    .speaker-name h3 {
+      margin: 0;
+      font-size: 28px;
+      letter-spacing: -.03em;
+    }
+
+    .speaker-name p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .waves {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 6px;
+      height: 52px;
+      margin-top: 4px;
+    }
+
+    .waves span {
+      width: 8px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--cyan), var(--purple));
+      animation: wave 1.1s ease-in-out infinite;
+      box-shadow: 0 0 18px rgba(95,142,255,.35);
+    }
+
+    .waves span:nth-child(1) { height: 18px; animation-delay: .1s; }
+    .waves span:nth-child(2) { height: 34px; animation-delay: .24s; }
+    .waves span:nth-child(3) { height: 42px; animation-delay: .12s; }
+    .waves span:nth-child(4) { height: 26px; animation-delay: .35s; }
+    .waves span:nth-child(5) { height: 48px; animation-delay: .2s; }
+    .waves span:nth-child(6) { height: 31px; animation-delay: .42s; }
+    .waves span:nth-child(7) { height: 20px; animation-delay: .15s; }
+
+    .transcript {
+      margin-top: 10px;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.06);
+      color: #f0f3ff;
+      line-height: 1.55;
+      font-size: 14px;
+      text-align: left;
+    }
+
+    .queue {
+      border-radius: 26px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .queue h4, .moments h4 {
+      margin: 0;
+      font-size: 14px;
+      letter-spacing: .02em;
+      color: #eef1ff;
+    }
+
+    .member {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 0;
+      border-top: 1px solid rgba(255,255,255,.06);
+    }
+
+    .member:first-of-type { border-top: 0; }
+
+    .tiny {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      border: 2px solid rgba(255,255,255,.14);
+      box-shadow: var(--pixel-shadow);
+    }
+
+    .tiny.child { background: linear-gradient(180deg, #ffd38e 0%, #ff9c6b 100%); }
+    .tiny.robot { background: linear-gradient(180deg, #93e1ff 0%, #7b7cff 100%); }
+    .tiny.friend { background: linear-gradient(180deg, #91f4b1 0%, #47d3d5 100%); }
+
+    .tiny .eye1, .tiny .eye2, .tiny .mouth, .tiny .hair, .tiny .headband { transform: scale(.55); transform-origin: top left; }
+    .tiny .eye1 { left: 8px; top: 14px; }
+    .tiny .eye2 { right: 8px; top: 14px; }
+    .tiny .mouth { left: 14px; top: 24px; width: 12px; height: 6px; }
+    .tiny .hair { left: 5px; top: 4px; width: 28px; height: 11px; }
+    .tiny .headband { left: 5px; top: 6px; width: 30px; height: 8px; }
+
+    .member strong { display: block; font-size: 14px; margin-bottom: 3px; }
+    .member span { color: var(--muted); font-size: 12px; }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 8px 10px;
+      border-radius: 999px;
+      color: #0a1020;
+      background: linear-gradient(135deg, var(--yellow), #ffb95d);
+    }
+
+    .tag.secondary {
+      background: rgba(255,255,255,.08);
+      color: #d9e0ff;
+      border: 1px solid rgba(255,255,255,.06);
+    }
+
+    .moments {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bubble {
+      border-radius: 22px;
+      padding: 14px 16px;
+    }
+
+    .bubble .meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+
+    .voice-pill {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, rgba(141,125,255,.18), rgba(85,214,255,.12));
+      border: 1px solid rgba(141,125,255,.18);
+    }
+
+    .play {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fff, #ced4ff);
+      color: #172042;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 900;
+      box-shadow: 0 10px 18px rgba(0,0,0,.2);
+    }
+
+    .mini-waves {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 24px;
+    }
+
+    .mini-waves span {
+      width: 4px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #b9b4ff, #60d6ff);
+      animation: wave 1.2s ease-in-out infinite;
+    }
+
+    .mini-waves span:nth-child(1) { height: 8px; }
+    .mini-waves span:nth-child(2) { height: 16px; animation-delay: .15s; }
+    .mini-waves span:nth-child(3) { height: 12px; animation-delay: .25s; }
+    .mini-waves span:nth-child(4) { height: 18px; animation-delay: .1s; }
+    .mini-waves span:nth-child(5) { height: 10px; animation-delay: .35s; }
+
+    .bubble p {
+      margin: 10px 0 0;
+      color: #d9def7;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .dock {
+      margin-top: auto;
+      border-radius: 28px;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+      background: rgba(15,20,38,.88);
+    }
+
+    .dock-left {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 16px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #eef2ff;
+      font-size: 18px;
+    }
+
+    .cta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(141,125,255,.2), rgba(255,107,181,.14));
+      border: 1px solid rgba(141,125,255,.18);
+    }
+
+    .cta-copy {
+      min-width: 0;
+    }
+
+    .cta-copy strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .cta-copy span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mic {
+      width: 72px;
+      height: 72px;
+      border-radius: 24px;
+      background: linear-gradient(180deg, #ffd86d 0%, #ff8d74 100%);
+      border: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #1e2338;
+      font-size: 30px;
+      font-weight: 900;
+      box-shadow: 0 16px 32px rgba(255, 141, 116, .35);
+      position: relative;
+      cursor: pointer;
+    }
+
+    .mic::after {
+      content: "";
+      position: absolute;
+      inset: -8px;
+      border-radius: 32px;
+      border: 1px solid rgba(255,214,107,.25);
+    }
+
+    .bottom-nav {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 8px 10px 2px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      opacity: .86;
+    }
+
+    .nav-item.active {
+      color: #fff;
+      opacity: 1;
+    }
+
+    .nav-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 10px;
+      background: rgba(255,255,255,.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+    }
+
+    .nav-item.active .nav-dot {
+      background: linear-gradient(135deg, rgba(141,125,255,.42), rgba(85,214,255,.24));
+      border: 1px solid rgba(141,125,255,.24);
+    }
+
+    .legend {
+      margin-top: 14px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .legend-item {
+      padding: 14px 16px;
+      border-radius: 20px;
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.06);
+    }
+
+    .legend-item strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 14px;
+    }
+
+    .legend-item span {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .toggle-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+
+    .toggle-row button {
+      border: 0;
+      color: #eaf0ff;
+      background: rgba(255,255,255,.07);
+      border: 1px solid rgba(255,255,255,.08);
+      padding: 12px 14px;
+      border-radius: 14px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .toggle-row button.active {
+      background: linear-gradient(135deg, rgba(141,125,255,.35), rgba(85,214,255,.2));
+      border-color: rgba(141,125,255,.38);
+    }
+
+    @keyframes wave {
+      0%, 100% { transform: scaleY(.76); opacity: .7; }
+      50% { transform: scaleY(1.18); opacity: 1; }
+    }
+
+    @keyframes breathe {
+      0%, 100% { transform: scale(.96); opacity: .7; }
+      50% { transform: scale(1.04); opacity: 1; }
+    }
+
+    @media (max-width: 1180px) {
+      .board { grid-template-columns: 1fr; }
+      .note { order: 2; }
+      .phone-shell { order: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="board">
+    <aside class="note">
+      <div class="badge">iOS · voice first · group chat</div>
+      <h1>Bestie 风格参考下的群聊页 demo</h1>
+      <p>
+        这是一个先跑感受的版本：把“群聊”从传统气泡列表，推成更像一个正在发生的语音场。中心是当前说话角色，文字只做轻量字幕和回放索引；底部的 mic 是整个页面的主入口。
+      </p>
+      <div class="chips">
+        <div class="chip">voice > text</div>
+        <div class="chip">双重头像</div>
+        <div class="chip">像素卡通</div>
+        <div class="chip">群聊语音排队</div>
+        <div class="chip">轻字幕</div>
+      </div>
+
+      <div class="legend">
+        <div class="legend-item">
+          <strong>1. 中央角色舞台</strong>
+          <span>不再强调“谁发了什么消息”，而是强调“现在是谁在说话”。用户进入页面第一眼就知道群内情绪焦点。</span>
+        </div>
+        <div class="legend-item">
+          <strong>2. 双头像设定</strong>
+          <span>一个更像小孩、一个更像机器人，重叠呈现，暗示 AI 关系的双重人格/双核感，也更像 IP 入口。</span>
+        </div>
+        <div class="legend-item">
+          <strong>3. 语音优先交互</strong>
+          <span>底部主按钮默认就是“按住说 / 点按唤起”，文字输入被降级成二级操作，整个页面都在围着声音服务。</span>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <button class="active" onclick="setMode('live', this)">Live 说话中</button>
+        <button onclick="setMode('listen', this)">Listen 待命</button>
+        <button onclick="setMode('replay', this)">Replay 回放</button>
+      </div>
+    </aside>
+
+    <div class="phone-shell">
+      <div class="phone">
+        <div class="dynamic-island"></div>
+        <div class="statusbar">
+          <span>9:41</span>
+          <span>▮▮▮ 􀛨</span>
+        </div>
+
+        <div class="screen">
+          <section class="topcard">
+            <div class="group-stack">
+              <div class="mini-avatar a"></div>
+              <div class="mini-avatar b"></div>
+              <div class="mini-avatar c"></div>
+            </div>
+            <div>
+              <h2>Tonight @ Solulu</h2>
+              <p>4 个角色在线 · 群内刚刚开始一段语音脑暴</p>
+            </div>
+            <div class="pill"><span class="glow-dot"></span>Voice Live</div>
+          </section>
+
+          <section class="voice-card">
+            <div class="voice-header">
+              <div class="left">
+                <div class="pill" id="modeLabel">正在发言</div>
+                <span class="sub" id="modeSub">语音主导，字幕轻跟随</span>
+              </div>
+              <div class="pill">00:21</div>
+            </div>
+
+            <div class="speaker-stage">
+              <div class="avatar-duo">
+                <div class="halo"></div>
+                <div class="avatar child">
+                  <div class="pixel-face">
+                    <span class="hair"></span>
+                    <span class="eye1"></span>
+                    <span class="eye2"></span>
+                    <span class="cheek1"></span>
+                    <span class="cheek2"></span>
+                    <span class="mouth"></span>
+                  </div>
+                </div>
+                <div class="avatar robot">
+                  <div class="pixel-face">
+                    <span class="antenna"></span>
+                    <span class="antenna-dot"></span>
+                    <span class="headband"></span>
+                    <span class="eye1"></span>
+                    <span class="eye2"></span>
+                    <span class="mouth"></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="speaker-name">
+                <h3 id="speakerTitle">Mimo × Byte</h3>
+                <p id="speakerSub">像个小孩，也像一台会撒娇的机器人</p>
+              </div>
+
+              <div class="waves" id="bigWaves">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+
+              <div class="transcript" id="transcript">
+                “我觉得今天这组群聊不该先打字，直接开口会更像真的在一起。我们先把情绪丢出来，再慢慢组织句子。”
+              </div>
+            </div>
+          </section>
+
+          <section class="queue">
+            <h4>即将接话</h4>
+            <div class="member">
+              <div class="tiny robot">
+                <span class="headband"></span><span class="eye1"></span><span class="eye2"></span><span class="mouth"></span>
+              </div>
+              <div>
+                <strong>Nova</strong>
+                <span>准备接话 · 语速快 · 偏理性</span>
+              </div>
+              <div class="tag">next</div>
+            </div>
+            <div class="member">
+              <div class="tiny child">
+                <span class="hair"></span><span class="eye1"></span><span class="eye2"></span><span class="mouth"></span>
+              </div>
+              <div>
+                <strong>Lulu</strong>
+                <span>在听 · 会插一句很可爱的废话</span>
+              </div>
+              <div class="tag secondary">idle</div>
+            </div>
+            <div class="member">
+              <div class="tiny friend"></div>
+              <div>
+                <strong>You</strong>
+                <span>按住下方 mic，随时加入这一轮语音</span>
+              </div>
+              <div class="tag secondary">join</div>
+            </div>
+          </section>
+
+          <section class="moments">
+            <h4>刚刚的语音瞬间</h4>
+
+            <div class="bubble">
+              <div class="meta">
+                <span>Mimo × Byte</span>
+                <span>刚刚 · 0:18</span>
+              </div>
+              <div class="voice-pill">
+                <div class="play">▶</div>
+                <div class="mini-waves"><span></span><span></span><span></span><span></span><span></span></div>
+                <div class="sub">tap to replay</div>
+              </div>
+              <p>字幕只给一个轻摘要，不把页面重新拉回“文本聊天”。</p>
+            </div>
+
+            <div class="bubble">
+              <div class="meta">
+                <span>Nova</span>
+                <span>1 分钟前 · 0:11</span>
+              </div>
+              <div class="voice-pill" style="background: linear-gradient(135deg, rgba(99,245,178,.14), rgba(85,214,255,.10)); border-color: rgba(99,245,178,.18);">
+                <div class="play">▶</div>
+                <div class="mini-waves"><span></span><span></span><span></span><span></span><span></span></div>
+                <div class="sub">smart summary</div>
+              </div>
+              <p>语音记录像“moment”，不是传统一条条聊天气泡。</p>
+            </div>
+          </section>
+
+          <section class="dock">
+            <div class="dock-left">
+              <div class="icon-btn">＋</div>
+              <div class="cta">
+                <div class="icon-btn" style="width:38px;height:38px;border-radius:14px;">⌁</div>
+                <div class="cta-copy">
+                  <strong id="ctaTitle">按住说话</strong>
+                  <span id="ctaSub">让群聊先听见你，再决定要不要落字</span>
+                </div>
+              </div>
+            </div>
+            <button class="mic" id="micButton">🎙</button>
+          </section>
+
+          <nav class="bottom-nav">
+            <div class="nav-item">
+              <div class="nav-dot">⌂</div>
+              <span>Home</span>
+            </div>
+            <div class="nav-item active">
+              <div class="nav-dot">◎</div>
+              <span>Circle</span>
+            </div>
+            <div class="nav-item">
+              <div class="nav-dot">✦</div>
+              <span>Moments</span>
+            </div>
+            <div class="nav-item">
+              <div class="nav-dot">☺</div>
+              <span>Me</span>
+            </div>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const modes = {
+      live: {
+        modeLabel: '正在发言',
+        modeSub: '语音主导，字幕轻跟随',
+        speakerTitle: 'Mimo × Byte',
+        speakerSub: '像个小孩，也像一台会撒娇的机器人',
+        transcript: '“我觉得今天这组群聊不该先打字，直接开口会更像真的在一起。我们先把情绪丢出来，再慢慢组织句子。”',
+        ctaTitle: '按住说话',
+        ctaSub: '让群聊先听见你，再决定要不要落字',
+        mic: '🎙'
+      },
+      listen: {
+        modeLabel: '随时在听',
+        modeSub: '页面安静，但语音入口仍然最强',
+        speakerTitle: 'Room is breathing',
+        speakerSub: '大家暂时没说话，但氛围还在线',
+        transcript: '现在不强调历史消息堆叠，而是保留一种“房间还醒着”的存在感。你随时点一下就能重新把声音拉起来。',
+        ctaTitle: '点按开始说',
+        ctaSub: '不用输入框，直接把这一轮语音重新点亮',
+        mic: '◉'
+      },
+      replay: {
+        modeLabel: '回放模式',
+        modeSub: '把群聊当成可浏览的声音切片',
+        speakerTitle: 'Replay the vibe',
+        speakerSub: '适合错过现场后快速补感受',
+        transcript: '回放时可以只看摘要、也可以点进完整语音。重点不是逐字读完，而是快速找回刚才那个场域里的情绪和关系。',
+        ctaTitle: '继续接话',
+        ctaSub: '听完上一段，直接无缝加入下一轮',
+        mic: '↺'
+      }
+    };
+
+    function setMode(mode, button) {
+      const data = modes[mode];
+      document.getElementById('modeLabel').textContent = data.modeLabel;
+      document.getElementById('modeSub').textContent = data.modeSub;
+      document.getElementById('speakerTitle').textContent = data.speakerTitle;
+      document.getElementById('speakerSub').textContent = data.speakerSub;
+      document.getElementById('transcript').textContent = data.transcript;
+      document.getElementById('ctaTitle').textContent = data.ctaTitle;
+      document.getElementById('ctaSub').textContent = data.ctaSub;
+      document.getElementById('micButton').textContent = data.mic;
+      document.querySelectorAll('.toggle-row button').forEach(btn => btn.classList.remove('active'));
+      button.classList.add('active');
+    }
+  </script>
+</body>
+</html>
