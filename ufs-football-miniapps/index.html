@@ -1,0 +1,2293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>UFS 足球群 · C2 轻手账无卡版双小程序 + 100% 源码还原宿主交互稿</title>
+<style>
+  /* ==========================================================================
+   * UFS (United Football Storm) Final Interactive Prototype (v8)
+   * - Mini-Apps: Locked C2 Cardless Tactile Paper Edition (pitch-tactics & match-ratings)
+   * - Fixes Applied:
+   *   1) Bidirectional explicit swap on Tactics Board (tapping bench first selects bench player, never random-replaces)
+   *   2) Interactive Opponent Scouting Sheet ("对手参谋") powered by real Turflare H2H & match timeline data + 1-tap apply
+   *   3) Removed duplicate "周最佳" & ambiguous page-level "给球员打分" bottom buttons on Match Rating tabs
+   * - Host & Chat: 100% Faithful Reproduction of Unmodified Twoo Client (origin/main)
+   * ========================================================================== */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif);
+    background: #F4F2F8;
+    color: var(--foreground, #15131F);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  input:focus { outline: none; }
+
+  .num {
+    font-family: "Avenir Next", ui-rounded, "SF Pro Rounded", -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ico {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+
+  .studio-root {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 1120px; margin: 0 auto; padding: 20px 16px 36px;
+  }
+
+  /* ===== Top Studio Bar ===== */
+  .studio-bar {
+    background: var(--card, #FFFFFF);
+    border: 1px solid var(--border, #DED9E8);
+    border-radius: var(--radius, 16px);
+    padding: 13px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .sb-row1 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+  }
+  .sb-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .sb-octo-box {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #FFF0F3;
+    border: 1.5px solid #E3E1F8;
+    padding: 3.5px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .sb-title { font-size: 14.5px; font-weight: 760; margin: 0; color: var(--foreground, #15131F); }
+  .sb-sub { font-size: 11.5px; color: var(--muted-foreground, #6B6675); margin: 2px 0 0; line-height: 1.45; }
+
+  .sb-row2 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding-top: 9px;
+    border-top: 1px solid var(--border, #EDEAF1);
+  }
+  .ctrl-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .ctrl-lbl { font-size: 11.5px; font-weight: 650; color: var(--muted-foreground, #6B6675); }
+
+  .seg-bar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    background: var(--muted, #F4F2F7);
+    border: 1px solid var(--border, #E4E0EA);
+    padding: 3px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+  .seg-item {
+    font-size: 12px;
+    font-weight: 660;
+    color: var(--muted-foreground, #6B6675);
+    padding: 5px 11px;
+    border-radius: 7px;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .seg-item.active {
+    background: #7168D6;
+    color: #FFFFFF;
+    box-shadow: 0 1px 3px rgba(21, 19, 31, 0.12);
+  }
+  .seg-bar.neutral .seg-item.active {
+    background: var(--card, #FFFFFF);
+    color: var(--foreground, #15131F);
+  }
+
+  .scope-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 680;
+    padding: 5.5px 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border, #DED9E8);
+    background: var(--muted, #F4F2F7);
+    color: var(--foreground, #15131F);
+  }
+  .scope-btn.on {
+    background: #E7F8EF;
+    border-color: #93D8B3;
+    color: #106A3E;
+  }
+
+  .scope-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding: 8px 13px;
+    border-radius: 11px;
+    background: var(--card, #FFFFFF);
+    border: 1px solid var(--border, #E4E0EA);
+    font-size: 11.5px;
+  }
+  .sl-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 720;
+  }
+  .sl-pill.native { background: #E7F8EF; color: #0F693D; border: 1px solid #8FD4AF; }
+  .sl-pill.newapp { background: #EFEAFA; color: #5348B8; border: 1px solid #C6C0EE; }
+
+  /* ===== Dual-Phone Stage ===== */
+  .dual-stage {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(356px, 1fr));
+    gap: 20px;
+    padding: 18px 14px;
+    background: var(--muted, #EFEDF5);
+    border: 1px solid var(--border, #DED9E8);
+    border-radius: var(--radius, 18px);
+    justify-items: center;
+    align-items: start;
+  }
+  .phone-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 368px;
+    max-width: 100%;
+  }
+  .col-caption {
+    padding: 0 2px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .cap-pill {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 760;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #7168D6;
+    color: #FFFFFF;
+    margin-bottom: 4px;
+  }
+  .cap-pill.sub {
+    background: rgba(113, 104, 214, 0.14);
+    color: #5348B8;
+  }
+  .cap-h3 { margin: 0; font-size: 14px; font-weight: 760; color: var(--foreground, #15131F); }
+  .cap-p { margin: 2px 0 0; font-size: 11px; color: var(--muted-foreground, #6B6675); line-height: 1.42; }
+
+  /* ==========================================================================
+   * Twoo Phone Frame — Exact tokens.ts + Locked C2 Cardless Tactile Tokens
+   * ========================================================================== */
+  .tw-phone {
+    /* Exact tokens.ts lightColor */
+    --tw-app: #FAF9FC;
+    --tw-surface: #FFFFFF;
+    --tw-elevated: #FFFFFF;
+    --tw-subtle: #F4F2F7;
+    --tw-active: #EDEAF1;
+    --tw-ink: #15131F;
+    --tw-sec: #6B6675;
+    --tw-ter: #948FA0;
+    --tw-hair: #EDEAF1;
+    --tw-border-def: #E4E0EA;
+    --tw-border: #DED9E8;
+    --tw-accent: #7168D6;
+    --tw-accent-solid: #7168D6;
+    --tw-accent-text: #5A50C0;
+    --tw-accent-soft: #F2F1FC;
+    --tw-accent-soft2: #E3E1F8;
+    --tw-bubble-me: #7168D6;
+    --tw-bubble-them: #FFFFFF;
+    --tw-bubble-them-bd: #EDEAF1;
+    --tw-bubble-ai: #E5DFF2;
+    --tw-bubble-ai-bd: #D3C9E9;
+    --tw-avatar-ai-bg: #FFF0F3;
+    --tw-avatar-ai-bd: #E3E1F8;
+    --tw-online: #1FB46A;
+    --tw-strawberry: #FF3D6A;
+    --tw-green-soft: #E5F6EE;
+    --tw-green-ink: #168A53;
+    --tw-honey-soft: #FFF6D8;
+    --tw-honey-ink: #A87608;
+    --tw-berry-soft: #FFEFF2;
+    --tw-berry-ink: #DC2B54;
+    --tw-scrim: rgba(21, 19, 31, 0.45);
+
+    /* C2 Cardless Tactile Paper Tokens */
+    --m-bg: #FAF8F4;
+    --m-ink: #1A1626;
+    --m-sec: #706982;
+    --m-line: #EAE5F1;
+    --m-field: #F1EEE8;
+    --m-primary: #7168D6;
+    --m-primary-fg: #FFFFFF;
+    --m-primary-soft: #EFEAFA;
+    --m-primary-text: #5348B8;
+    --pitch-bg: #E4F0EA;
+    --pitch-stripe: rgba(46, 82, 66, 0.026);
+    --pitch-bd: #CBE0D5;
+    --pitch-line: rgba(42, 68, 56, 0.20);
+    --token-bg: #88C4F2;
+    --token-fg: #15131F;
+    --token-ring: #36325A;
+    --token-gk-bg: #FFE07A;
+    --token-gk-fg: #302044;
+    --quote-bar: #E8A88C;
+
+    width: 366px;
+    height: 768px;
+    border-radius: 44px;
+    border: 7px solid #1E1B2B;
+    background: var(--m-bg);
+    color: var(--m-ink);
+    box-shadow: 0 20px 50px rgba(21, 19, 31, 0.14), 0 2px 8px rgba(21, 19, 31, 0.06);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    margin: 0 auto;
+    user-select: none;
+  }
+
+  .tw-phone[data-mode="dark"] {
+    --tw-app: #0E0C16;
+    --tw-surface: #15131F;
+    --tw-elevated: #1D1A2B;
+    --tw-subtle: #232030;
+    --tw-active: #2D293E;
+    --tw-ink: #F4F2F7;
+    --tw-sec: #948FA0;
+    --tw-ter: #6B6675;
+    --tw-hair: #232030;
+    --tw-border-def: #2C283C;
+    --tw-border: #2F2B40;
+    --tw-accent: #8B81DE;
+    --tw-accent-solid: #7168D6;
+    --tw-accent-text: #CFC9F6;
+    --tw-accent-soft: #242038;
+    --tw-accent-soft2: #2E284D;
+    --tw-bubble-me: #7168D6;
+    --tw-bubble-them: #1B1826;
+    --tw-bubble-them-bd: #2A263A;
+    --tw-bubble-ai: #2F2842;
+    --tw-bubble-ai-bd: #41385A;
+    --tw-avatar-ai-bg: #2B1F2E;
+    --tw-avatar-ai-bd: #41385A;
+    --tw-green-soft: #142B21;
+    --tw-green-ink: #47D18C;
+    --tw-honey-soft: #2C2412;
+    --tw-honey-ink: #F2C73C;
+    --tw-berry-soft: #331A24;
+    --tw-berry-ink: #FF8FA8;
+    --tw-scrim: rgba(0, 0, 0, 0.64);
+
+    --m-bg: #13111B;
+    --m-ink: #F3F0F8;
+    --m-sec: #968FAD;
+    --m-line: #252134;
+    --m-field: #1D1A2A;
+    --m-primary: #7168D6;
+    --m-primary-soft: #282342;
+    --m-primary-text: #CFC9F6;
+    --pitch-bg: #172723;
+    --pitch-stripe: rgba(180, 225, 210, 0.03);
+    --pitch-bd: #27423B;
+    --pitch-line: rgba(185, 224, 210, 0.22);
+    --token-bg: #5899C8;
+    --token-fg: #FFFFFF;
+    --token-ring: #E2DDF5;
+    --token-gk-bg: #D9AD3B;
+    --token-gk-fg: #15131F;
+    --quote-bar: #D68F72;
+    border-color: #2E2A3F;
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.52);
+  }
+
+  .status-bar {
+    height: 44px;
+    padding: 12px 22px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 650;
+    flex-shrink: 0;
+    z-index: 20;
+  }
+  .status-bar.chat-bg { background: var(--tw-surface); color: var(--tw-ink); }
+  .dynamic-island { width: 86px; height: 23px; border-radius: 999px; background: #0B0A10; }
+
+  .home-indicator {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 112px;
+    height: 4px;
+    border-radius: 99px;
+    background: currentColor;
+    opacity: 0.2;
+    z-index: 44;
+    pointer-events: none;
+  }
+
+  .scope-box-native { outline: 1.5px dashed #1FB46A; outline-offset: -2px; }
+  .scope-box-new { outline: 1.5px dashed #7168D6; outline-offset: -2px; }
+  .scope-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 6.5px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 760;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .scope-tag.native { background: #E7F8EF; color: #0F693D; border: 1px solid #8AD4AC; }
+  .scope-tag.newapp { background: #EFEAFA; color: #4D42B3; border: 1px solid #BDB6EC; }
+
+  /* ==========================================================================
+   * 100% EXACT UNMODIFIED TWOO CLIENT COMPONENTS (origin/main)
+   * ========================================================================== */
+
+  .host-capsule {
+    position: absolute;
+    top: 48px;
+    right: 7px;
+    width: 87px;
+    height: 32px;
+    z-index: 32;
+    display: flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid var(--tw-border);
+    background: var(--tw-surface);
+    color: var(--tw-ink);
+  }
+  .hc-btn { flex: 1; height: 100%; display: grid; place-items: center; }
+  .hc-sep { width: 1px; height: 16px; background: var(--tw-hair); }
+  .hc-ring { width: 18px; height: 18px; border-radius: 9px; border: 2px solid currentColor; display: grid; place-items: center; }
+  .hc-dot { width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
+
+  .tw-chat-header {
+    height: 50px;
+    padding: 0 10px 0 6px;
+    background: var(--tw-surface);
+    border-bottom: 1px solid var(--tw-hair);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    color: var(--tw-ink);
+  }
+  .tw-ibtn32 { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; color: var(--tw-ink); position: relative; flex-shrink: 0; }
+  .tw-h-title-wrap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+  .tw-collab-av30 {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--tw-subtle);
+    display: grid;
+    grid-template-columns: 13.5px 13.5px;
+    grid-template-rows: 13.5px 13.5px;
+    gap: 1px;
+    align-content: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .tw-collab-cell { width: 13.5px; height: 13.5px; display: grid; place-items: center; overflow: hidden; }
+  .tw-h-title { font-size: 17px; font-weight: 700; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tw-h-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .tw-nb-dot { position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 99px; background: var(--tw-strawberry); border: 1.8px solid var(--tw-surface); }
+
+  .tw-chat-main { flex: 1; min-height: 0; position: relative; background: var(--tw-app); color: var(--tw-ink); display: flex; flex-direction: column; }
+  .tw-online-pill {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 20;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: var(--tw-elevated);
+    border: 1px solid var(--tw-border);
+    box-shadow: 0 4px 10px rgba(38, 31, 70, 0.12);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    pointer-events: none;
+  }
+  .tw-online-dot { width: 6.5px; height: 6.5px; border-radius: 4px; background: var(--tw-online); }
+  .tw-online-txt { font-size: 12px; font-weight: 600; color: var(--tw-ink); }
+
+  .tw-msg-list { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .tw-msg-list::-webkit-scrollbar { width: 3px; }
+  .tw-msg-list::-webkit-scrollbar-thumb { background: rgba(130, 125, 150, 0.24); border-radius: 3px; }
+
+  .tw-time-div { display: flex; justify-content: center; margin: 2px 0; }
+  .tw-time-pill { background: var(--tw-subtle); color: var(--tw-ter); font-size: 12px; padding: 4px 11px; border-radius: 99px; }
+
+  .tw-mrow { display: flex; align-items: flex-start; gap: 8px; }
+  .tw-mrow.mine { justify-content: flex-end; }
+  .tw-mav { width: 30px; height: 30px; border-radius: 9px; background: var(--tw-subtle); border: 1px solid var(--tw-border); padding: 2px; display: grid; place-items: center; flex-shrink: 0; overflow: hidden; }
+  .tw-mav.ai { background: var(--tw-avatar-ai-bg); border: 1.5px solid var(--tw-avatar-ai-bd); padding: 2.5px; }
+  .tw-mcol { max-width: 78%; display: flex; flex-direction: column; align-items: flex-start; }
+  .tw-mcol.wide { width: 82%; max-width: 84%; }
+  .tw-mrow.mine .tw-mcol { align-items: flex-end; }
+  .tw-sender { display: flex; align-items: center; gap: 6px; margin: 0 0 3px 4px; }
+  .tw-sender-name { font-size: 13px; color: var(--tw-sec); }
+  .tw-ai-badge { background: var(--tw-accent-soft); color: var(--tw-accent); font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 4px; }
+
+  .tw-bub { padding: 9px 13px; font-size: 15px; line-height: 21px; word-break: break-word; }
+  .tw-bub.them { background: var(--tw-bubble-them); color: var(--tw-ink); border: 1px solid var(--tw-bubble-them-bd); border-radius: 20px 20px 20px 6px; }
+  .tw-bub.me { background: var(--tw-bubble-me); color: #FFFFFF; border-radius: 20px 20px 6px 20px; }
+  .tw-bub.ai { background: var(--tw-bubble-ai); color: var(--tw-ink); border: 1px solid var(--tw-bubble-ai-bd); border-radius: 20px 20px 20px 6px; width: 100%; }
+
+  .tw-dsl-footer { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tw-bubble-ai-bd); display: flex; flex-direction: column; gap: 3px; }
+  .tw-dsl-title { font-size: 15.5px; line-height: 22px; font-weight: 700; color: var(--tw-ink); margin-bottom: 2px; }
+  .tw-dsl-row { width: 100%; min-height: 44px; padding: 5px 2px; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; border-bottom: 1px solid rgba(113, 104, 214, 0.12); }
+  .tw-dsl-row:last-of-type { border-bottom: 0; }
+  .tw-dsl-rmain { font-size: 14px; font-weight: 600; line-height: 19px; color: var(--tw-ink); }
+  .tw-dsl-rmeta { font-size: 12px; line-height: 16px; color: var(--tw-sec); margin-top: 1px; }
+  .tw-dsl-link { align-self: flex-start; padding: 5px 0 1px; font-size: 13px; font-weight: 600; color: var(--tw-accent-text); display: inline-flex; align-items: center; gap: 2px; }
+
+  .tw-notice-center { display: flex; justify-content: center; margin: 2px 0; }
+  .tw-notice-a { display: inline-flex; align-items: center; gap: 8px; max-width: 300px; background: var(--tw-surface); border: 1px solid var(--tw-border); border-radius: 14px; padding: 7px 10px 7px 8px; }
+  .tw-notice-txt { font-size: 13px; line-height: 18px; color: var(--tw-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tw-notice-open { display: inline-flex; align-items: center; gap: 1px; font-size: 12px; font-weight: 600; color: var(--tw-accent-text); flex-shrink: 0; }
+  .tw-notice-grey { font-size: 12px; line-height: 16px; color: var(--tw-sec); text-align: center; padding: 2px 12px; }
+
+  .tw-chat-dock { background: var(--tw-app); color: var(--tw-ink); padding: 6px 10px 20px; border-top: 1px solid var(--tw-hair); flex-shrink: 0; }
+  .tw-qbar { display: flex; align-items: center; gap: 8px; height: 32px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; }
+  .tw-qbar::-webkit-scrollbar { display: none; }
+  .tw-qchip { height: 32px; border-radius: 999px; background: var(--tw-surface); border: 1px solid var(--tw-border); padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--tw-ink); white-space: nowrap; flex-shrink: 0; }
+  .tw-qchip.agent { padding-left: 8px; padding-right: 12px; }
+  .tw-qagent-lbl { display: inline-block; width: 52px; text-align: left; }
+  .tw-qdiv { width: 1px; height: 18px; background: var(--tw-hair); flex-shrink: 0; }
+
+  .tw-comp-row { display: flex; align-items: center; gap: 8px; }
+  .tw-cbtn44 { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--tw-border); background: var(--tw-surface); color: var(--tw-ink); display: grid; place-items: center; flex-shrink: 0; }
+  .tw-cbtn44.send { background: var(--tw-accent-solid); border-color: transparent; color: #FFFFFF; }
+  .tw-cinput { flex: 1; min-width: 0; height: 41px; border-radius: 20px; border: 1px solid var(--tw-border); background: var(--tw-subtle); padding: 0 14px; font-size: 15px; color: var(--tw-ink); }
+  .tw-chold { flex: 1; height: 41px; border-radius: 20px; border: 1px solid var(--tw-border); background: var(--tw-surface); font-size: 15px; font-weight: 600; color: var(--tw-ink); display: grid; place-items: center; }
+
+  .tw-apanel { margin-top: 12px; padding: 10px 4px 4px; border-top: 1px solid var(--tw-hair); display: flex; align-items: flex-start; }
+  .tw-pitem { width: 25%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .tw-pbox56 { width: 56px; height: 56px; border-radius: 14px; background: var(--tw-subtle); color: var(--tw-ink); display: grid; place-items: center; }
+  .tw-plbl { font-size: 11px; color: var(--tw-sec); }
+
+  .sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--tw-scrim);
+    z-index: 38;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .tw-native-sheet { background: var(--tw-surface); color: var(--tw-ink); border-radius: 24px 24px 0 0; padding: 10px 16px 24px; }
+  .tw-sh-handle { width: 38px; height: 4px; border-radius: 2px; background: var(--tw-border-def); margin: 0 auto 12px; }
+  .tw-mal-h { font-size: 17px; font-weight: 700; text-align: center; margin-bottom: 12px; }
+  .tw-mal-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 4px; text-align: left; }
+  .tw-mal-ic52 { width: 52px; height: 52px; border-radius: 14px; background: var(--tw-subtle); display: grid; place-items: center; flex-shrink: 0; }
+  .tw-mal-name { font-size: 15px; font-weight: 600; }
+  .tw-mal-chip { background: var(--tw-accent-soft); color: var(--tw-accent-text); font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+  .tw-mal-sum { font-size: 12px; line-height: 16px; color: var(--tw-sec); margin-top: 3px; }
+
+  .tw-hmenu-row { width: 100%; min-height: 52px; padding: 12px 0; display: flex; align-items: center; justify-content: center; font-size: 16px; line-height: 22px; font-weight: 500; color: var(--tw-ink); border-bottom: 1px solid var(--tw-hair); }
+  .tw-hmenu-row.cancel { font-weight: 400; color: var(--tw-sec); border-bottom: 0; }
+
+  /* ==========================================================================
+   * PART 2: C2 CARDLESS TACTILE MINI-APPS (with 4 Interaction Fixes)
+   * ========================================================================== */
+  .mini-canvas { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+  .app-header { height: 40px; padding: 2px 100px 4px 14px; display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+  .app-title { font-size: 15.5px; font-weight: 760; letter-spacing: -0.015em; white-space: nowrap; }
+  .app-ctx-tag { font-size: 10.5px; font-weight: 700; color: var(--m-primary-text); background: var(--m-primary-soft); padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+
+  .app-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 15px 82px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  /* Match rating list has NO bottom dock now, so no 82px dead zone covering bottom rows! */
+  .app-body.no-dock { padding-bottom: 22px; }
+  .app-body::-webkit-scrollbar { width: 3px; }
+  .app-body::-webkit-scrollbar-thumb { background: rgba(130, 125, 150, 0.24); border-radius: 3px; }
+
+  .app-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 10px 15px 18px;
+    background: linear-gradient(to top, var(--m-bg) 82%, transparent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 22;
+  }
+
+  .btn-main {
+    flex: 1;
+    height: 42px;
+    border-radius: 999px;
+    background: var(--m-primary);
+    color: var(--m-primary-fg);
+    border: 1.2px solid #36325A;
+    box-shadow: 0 1.5px 0 #463DA0;
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-ghost {
+    height: 42px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: var(--m-field);
+    border: 1px solid var(--m-line);
+    color: var(--m-ink);
+    font-size: 12.5px;
+    font-weight: 680;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .pill-tabs { display: flex; background: var(--m-field); padding: 3px; border-radius: 11px; gap: 2px; }
+  .pill-tab { flex: 1; text-align: center; padding: 5px 5px; border-radius: 8px; font-size: 11px; font-weight: 680; color: var(--m-sec); white-space: nowrap; }
+  .pill-tab.active {
+    background: var(--tw-surface);
+    color: var(--m-ink);
+    border: 1px solid rgba(54, 50, 90, 0.16);
+    box-shadow: 0 1px 0 rgba(54, 50, 90, 0.08);
+  }
+
+  .sub-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .mini-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 11px; font-weight: 680; background: var(--m-field); color: var(--m-sec); }
+  .mini-chip.on { background: var(--m-primary-soft); color: var(--m-primary-text); border: 1px solid rgba(83, 72, 184, 0.22); }
+
+  /* Cardless Tactile Pitch & Magnetic Tokens */
+  .pitch-stage {
+    position: relative;
+    width: 100%;
+    height: 238px;
+    border-radius: 18px;
+    background-color: var(--pitch-bg);
+    background-image: repeating-linear-gradient(180deg, transparent 0px, transparent 30px, var(--pitch-stripe) 30px, var(--pitch-stripe) 60px);
+    border: 1px solid var(--pitch-bd);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .pitch-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  .p-node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    transition: left 0.26s cubic-bezier(0.22, 1, 0.36, 1), top 0.26s cubic-bezier(0.22, 1, 0.36, 1), transform 0.15s ease;
+    z-index: 4;
+  }
+  .p-node.selected { z-index: 8; transform: translate(-50%, -50%) scale(1.11); }
+  .p-disc {
+    width: 31px;
+    height: 31px;
+    border-radius: 50%;
+    background: var(--token-bg);
+    color: var(--token-fg);
+    border: 1.5px solid var(--token-ring);
+    box-shadow: 0 2px 0 #36325A;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+    position: relative;
+  }
+  .tw-phone[data-mode="dark"] .p-disc { box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55); }
+  .p-node.gk .p-disc { background: var(--token-gk-bg); color: var(--token-gk-fg); }
+  .p-node.selected .p-disc { box-shadow: 0 0 0 4px rgba(113, 104, 214, 0.34); border-color: #7168D6; }
+  /* When a bench player is selected first, pitch players show a subtle swap-target halo */
+  .p-node.targetable .p-disc { box-shadow: 0 0 0 3px rgba(113, 104, 214, 0.22), 0 2px 0 #36325A; border-color: #5A50C0; }
+  .p-fresh-dot {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #1FB46A;
+    border: 2px solid var(--tw-surface);
+  }
+  .p-tag {
+    padding: 1px 6.5px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 680;
+    line-height: 1.35;
+    background: rgba(255, 255, 255, 0.92);
+    color: #1A1626;
+    border: 1px solid rgba(54, 50, 90, 0.18);
+    white-space: nowrap;
+  }
+  .tw-phone[data-mode="dark"] .p-tag {
+    background: rgba(21, 19, 31, 0.85);
+    color: #F3F0F8;
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  .swap-hint-bar {
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: var(--m-field);
+    color: var(--m-sec);
+    font-size: 11px;
+    font-weight: 650;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .swap-hint-bar.active { background: var(--m-primary-soft); color: var(--m-primary-text); }
+
+  .sec-cardless { padding: 9px 1px 2px; border-top: 1px solid var(--m-line); }
+  .bench-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .bench-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 9px 0 5px;
+    border-radius: 999px;
+    background: var(--m-field);
+    border: 1.2px solid transparent;
+    font-size: 11px;
+    font-weight: 660;
+    color: var(--m-ink);
+  }
+  .bench-pill.swap-ready {
+    border: 1.2px dashed var(--m-primary);
+    background: var(--m-primary-soft);
+    color: var(--m-primary-text);
+  }
+  /* Explicit bench-first selected state */
+  .bench-pill.selected {
+    border: 1.5px solid #36325A;
+    background: var(--m-primary);
+    color: #FFFFFF;
+    box-shadow: 0 2px 0 #463DA0;
+  }
+  .bench-pill.selected .b-num {
+    background: #FFFFFF;
+    color: #15131F;
+  }
+  .b-num {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: var(--tw-surface);
+    border: 1px solid rgba(54, 50, 90, 0.18);
+    font-size: 9.5px;
+    font-weight: 780;
+    display: grid;
+    place-items: center;
+  }
+
+  .rot-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5.5px 0;
+    border-bottom: 1px solid var(--m-line);
+    font-size: 11.5px;
+  }
+  .rot-row:last-child { border-bottom: 0; }
+  .seg-4-pips { display: inline-flex; gap: 3px; align-items: center; }
+  .s-pip { width: 13px; height: 7px; border-radius: 3px; background: var(--m-field); }
+  .s-pip.on { background: #88C4F2; border: 1px solid #36325A; }
+  .tw-phone[data-mode="dark"] .s-pip.on { background: #7168D6; border-color: #A79FE7; }
+
+  /* Cardless Scoreboard & Ratings */
+  .scoreboard-open { padding: 4px 2px 10px; border-bottom: 1px solid var(--m-line); }
+  .sb-teams { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sb-team-col { display: flex; flex-direction: column; gap: 2px; min-width: 84px; }
+  .sb-team-col.right { text-align: right; align-items: flex-end; }
+  .sb-tname { font-size: 14px; font-weight: 790; }
+  .sb-tsub { font-size: 10.5px; color: var(--m-sec); }
+  .sb-big-score { font-size: 27px; font-weight: 850; letter-spacing: -0.03em; line-height: 1.05; text-align: center; }
+  .sb-halves { font-size: 10px; color: var(--m-sec); margin-top: 2px; text-align: center; }
+
+  .timeline-open {
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px dashed var(--m-line);
+    font-size: 10.5px;
+    color: var(--m-sec);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 9px;
+  }
+
+  .ai-bar {
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: var(--m-primary-soft);
+    font-size: 11px;
+    line-height: 1.45;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .scout-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--tw-surface);
+    border: 1px solid rgba(83, 72, 184, 0.26);
+    color: var(--m-primary-text);
+    font-size: 10.5px;
+    font-weight: 740;
+    flex-shrink: 0;
+    box-shadow: 0 1px 0 rgba(83, 72, 184, 0.12);
+  }
+
+  .p-rate-row {
+    padding: 11px 1px;
+    border-bottom: 1px solid var(--m-line);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .p-rate-row:last-child { border-bottom: 0; }
+  .pr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pr-ident { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .pr-name-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .pr-name { font-size: 13px; font-weight: 750; }
+  .pr-pos { font-size: 10.5px; color: var(--m-sec); }
+
+  .tag-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 6.5px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 730;
+    border: 1px solid rgba(54, 50, 90, 0.14);
+  }
+  .tag-badge.violet { background: var(--tw-accent-soft2); color: var(--tw-accent-text); }
+  .tag-badge.green { background: var(--tw-green-soft); color: var(--tw-green-ink); }
+  .tag-badge.honey { background: var(--tw-honey-soft); color: var(--tw-honey-ink); }
+  .tag-badge.berry { background: var(--tw-berry-soft); color: var(--tw-berry-ink); }
+
+  .dual-pill-group { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .score-ai-quiet { text-align: right; padding-right: 2px; }
+  .score-ai-quiet .sc-k { display: block; font-size: 9px; color: var(--m-sec); font-weight: 650; }
+  .score-ai-quiet .sc-v { font-size: 13.5px; font-weight: 750; color: var(--m-sec); }
+
+  .score-crowd-stamp {
+    padding: 2.5px 8px;
+    border-radius: 9px;
+    text-align: center;
+    min-width: 50px;
+    background: #FFFFFF;
+    color: #1D192B;
+    border: 1.25px solid #36325A;
+    box-shadow: 0 2px 0 #C8C0E8;
+  }
+  .tw-phone[data-mode="dark"] .score-crowd-stamp {
+    background: #231E38;
+    color: #F4F2F7;
+    border-color: #7E74B8;
+    box-shadow: 0 2px 0 #3D3566;
+  }
+  .score-crowd-stamp .sc-k { display: block; font-size: 8.5px; font-weight: 750; opacity: 0.78; }
+  .score-crowd-stamp .sc-v { font-size: 14px; font-weight: 850; line-height: 1.15; }
+
+  .pr-quote-line {
+    padding-left: 8px;
+    border-left: 2.5px solid var(--quote-bar);
+    font-size: 11px;
+    line-height: 1.42;
+    color: var(--m-sec);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .rate-act-link {
+    flex-shrink: 0;
+    font-size: 10.5px;
+    font-weight: 740;
+    color: var(--m-primary-text);
+    padding: 1.5px 8.5px;
+    border-radius: 999px;
+    background: var(--tw-surface);
+    border: 1px solid var(--m-line);
+  }
+  .rate-act-link.voted {
+    background: var(--m-primary-soft);
+    border-color: rgba(83, 72, 184, 0.25);
+  }
+
+  /* Mini-App Bottom Sheets (Rating Sheet / Opponent Scout Sheet / Formula Sheet) */
+  .bottom-sheet {
+    background: var(--m-bg);
+    color: var(--m-ink);
+    border-radius: 24px 24px 0 0;
+    padding: 10px 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-top: 1px solid var(--tw-border);
+  }
+  .sheet-handle { width: 36px; height: 4px; border-radius: 99px; background: var(--tw-border); margin: 0 auto 2px; }
+  .tier-5-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .tier-btn {
+    padding: 7px 2px;
+    border-radius: 11px;
+    border: 1.3px solid var(--tw-border);
+    background: var(--tw-surface);
+    text-align: center;
+  }
+  .tier-btn.active {
+    border-color: #36325A;
+    background: var(--m-primary-soft);
+    color: var(--m-primary-text);
+    box-shadow: 0 2px 0 #C8C0E8;
+  }
+  .tier-num { font-size: 15px; font-weight: 820; display: block; }
+  .tier-lbl { font-size: 10px; opacity: 0.78; }
+  .sheet-input {
+    width: 100%;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--tw-border);
+    background: var(--tw-surface);
+    padding: 0 11px;
+    font-size: 12px;
+    color: var(--m-ink);
+  }
+
+  .scout-item {
+    padding: 8px 10px;
+    border-radius: 11px;
+    background: var(--tw-surface);
+    border: 1px solid var(--m-line);
+    font-size: 11.5px;
+    line-height: 1.48;
+  }
+  .scout-plan-btn {
+    width: 100%;
+    text-align: left;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: var(--m-primary-soft);
+    border: 1.2px solid rgba(83, 72, 184, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .st-tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .st-tbl th, .st-tbl td { padding: 6.5px 4px; border-bottom: 1px solid var(--m-line); text-align: left; }
+  .st-tbl th { font-size: 10px; color: var(--m-sec); font-weight: 650; }
+
+  .toast-floater {
+    position: absolute;
+    top: 86px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #2C243B;
+    color: #FFFFFF;
+    font-size: 11.5px;
+    font-weight: 650;
+    padding: 6px 13px;
+    border-radius: 999px;
+    z-index: 46;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 420px) {
+    .dual-stage { padding: 12px 6px; grid-template-columns: 1fr; }
+    .phone-col { width: 100%; align-items: center; }
+    .col-caption { width: 356px; max-width: 100%; }
+    .tw-phone { width: 356px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="studio-root" id="studioRoot"></div>
+
+<script>
+  const REAL_PX = {
+    octo: "<svg viewBox=\"0 0 32 36\" width=\"100%\" height=\"100%\" shape-rendering=\"crispEdges\"><path fill=\"#040828\" d=\"M12 1h1v1h-1z\"/><path fill=\"#34000c\" d=\"M13 1h1v1h-1z\"/><path fill=\"#300008\" d=\"M14 1h1v1h-1z\"/><path fill=\"#280014\" d=\"M15 1h1v1h-1z\"/><path fill=\"#04081c\" d=\"M16 1h1v1h-1z\"/><path fill=\"#04041c\" d=\"M11 2h1v1h-1zM9 4h1v1h-1zM22 5h1v1h-1zM24 9h1v1h-1zM25 12h1v1h-1zM27 17h1v1h-1zM11 18h1v1h-1zM27 19h1v1h-1zM12 20h1v1h-1zM26 26h1v1h-1zM29 26h1v1h-1zM24 28h2v1h-2z\"/><path fill=\"#480008\" d=\"M12 2h1v1h-1z\"/><path fill=\"#e05038\" d=\"M13 2h1v1h-1z\"/><path fill=\"#fc3430\" d=\"M14 2h1v1h-1z\"/><path fill=\"#e0383c\" d=\"M15 2h1v1h-1z\"/><path fill=\"#2c0010\" d=\"M16 2h1v1h-1z\"/><path fill=\"#302c40\" d=\"M17 2h1v1h-1z\"/><path fill=\"#0c0c20\" d=\"M10 3h1v1h-1z\"/><path fill=\"#b43840\" d=\"M11 3h1v1h-1z\"/><path fill=\"#f83030\" d=\"M12 3h1v1h-1zM11 4h1v1h-1zM13 4h1v1h-1zM14 5h1v1h-1zM12 6h1v1h-1z\"/><path fill=\"#e04830\" d=\"M13 3h1v1h-1z\"/><path fill=\"#f82c30\" d=\"M14 3h1v1h-1zM14 4h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1z\"/><path fill=\"#fc3034\" d=\"M15 3h1v1h-1z\"/><path fill=\"#e83c40\" d=\"M16 3h1v1h-1z\"/><path fill=\"#682c38\" d=\"M17 3h1v1h-1z\"/><path fill=\"#040418\" d=\"M6 4h2v1h-2zM4 6h1v1h-1z\"/><path fill=\"#000418\" d=\"M8 4h1v1h-1zM29 20h1v1h-1zM30 21h1v1h-1zM27 31h1v1h-1z\"/><path fill=\"#040420\" d=\"M10 4h1v1h-1zM18 4h1v1h-1zM27 16h1v1h-1zM27 18h1v1h-1zM25 23h1v1h-1zM4 27h2v1h-2zM23 27h1v1h-1zM25 27h1v1h-1zM27 29h1v1h-1zM27 30h1v1h-1z\"/><path fill=\"#fca070\" d=\"M12 4h1v1h-1z\"/><path fill=\"#e03024\" d=\"M15 4h1v1h-1z\"/><path fill=\"#fc8464\" d=\"M16 4h1v1h-1z\"/><path fill=\"#882834\" d=\"M17 4h1v1h-1zM17 5h1v1h-1z\"/><path fill=\"#040414\" d=\"M19 4h1v1h-1z\"/><path fill=\"#000414\" d=\"M20 4h1v1h-1z\"/><path fill=\"#000410\" d=\"M5 5h1v1h-1z\"/><path fill=\"#f4f4e4\" d=\"M6 5h1v1h-1z\"/><path fill=\"#f8f8e8\" d=\"M7 5h1v1h-1z\"/><path fill=\"#f8f4e4\" d=\"M8 5h1v1h-1zM4 7h1v1h-1z\"/><path fill=\"#fcf8e8\" d=\"M9 5h1v1h-1z\"/><path fill=\"#040428\" d=\"M10 5h1v1h-1zM24 10h1v1h-1zM26 13h1v1h-1zM23 26h1v1h-1z\"/><path fill=\"#e83028\" d=\"M12 5h1v1h-1z\"/><path fill=\"#f4302c\" d=\"M15 5h1v1h-1z\"/><path fill=\"#ec342c\" d=\"M16 5h1v1h-1z\"/><path fill=\"#f8f8f4\" d=\"M18 5h1v1h-1z\"/><path fill=\"#f8f8e4\" d=\"M19 5h1v1h-1z\"/><path fill=\"#f8f4e0\" d=\"M20 5h1v1h-1z\"/><path fill=\"#040820\" d=\"M21 5h1v1h-1zM28 28h1v1h-1z\"/><path fill=\"#fcfcf0\" d=\"M5 6h1v1h-1z\"/><path fill=\"#fcf8e0\" d=\"M6 6h1v1h-1zM22 6h1v1h-1zM9 7h1v1h-1zM21 7h1v1h-1zM7 9h1v1h-1zM21 9h1v1h-1zM9 10h2v1h-2zM8 11h1v1h-1zM10 11h1v1h-1zM19 11h1v1h-1z\"/><path fill=\"#90b8e4\" d=\"M7 6h1v1h-1z\"/><path fill=\"#fcf8e4\" d=\"M8 6h1v1h-1zM17 7h1v1h-1zM8 8h1v1h-1zM11 10h1v1h-1zM11 11h1v1h-1z\"/><path fill=\"#fcf4d8\" d=\"M9 6h1v1h-1zM18 6h1v1h-1zM8 7h1v1h-1zM19 8h1v1h-1zM22 8h1v1h-1zM23 9h1v1h-1zM7 10h1v1h-1zM11 12h1v1h-1z\"/><path fill=\"#fcf4dc\" d=\"M10 6h1v1h-1zM21 6h1v1h-1zM5 7h2v1h-2zM19 7h2v1h-2zM22 7h1v1h-1zM9 9h1v1h-1zM13 9h1v1h-1zM17 9h3v1h-3zM6 10h1v1h-1zM13 10h2v1h-2zM17 10h2v1h-2zM12 11h1v1h-1zM14 11h1v1h-1zM12 12h2v1h-2z\"/><path fill=\"#0c041c\" d=\"M11 6h1v1h-1z\"/><path fill=\"#f83434\" d=\"M13 6h1v1h-1z\"/><path fill=\"#fca870\" d=\"M14 6h1v1h-1z\"/><path fill=\"#fc3030\" d=\"M15 6h1v1h-1z\"/><path fill=\"#bc3840\" d=\"M16 6h1v1h-1z\"/><path fill=\"#e89ca8\" d=\"M19 6h1v1h-1z\"/><path fill=\"#fcf4e4\" d=\"M20 6h1v1h-1zM5 10h1v1h-1zM30 23h1v1h-1z\"/><path fill=\"#040424\" d=\"M23 6h1v1h-1zM25 11h1v1h-1zM18 18h1v1h-1zM25 24h1v1h-1zM22 27h1v1h-1zM24 29h1v1h-1zM24 33h2v1h-2z\"/><path fill=\"#141424\" d=\"M3 7h1v1h-1z\"/><path fill=\"#f8f4dc\" d=\"M7 7h1v1h-1z\"/><path fill=\"#fcf4e0\" d=\"M10 7h1v1h-1zM7 8h1v1h-1zM10 8h8v1h-8zM20 8h1v1h-1zM8 9h1v1h-1zM10 9h3v1h-3zM14 9h1v1h-1zM15 10h2v1h-2zM9 11h1v1h-1zM13 11h1v1h-1z\"/><path fill=\"#fcf4e8\" d=\"M11 7h1v1h-1z\"/><path fill=\"#080020\" d=\"M12 7h1v1h-1z\"/><path fill=\"#08001c\" d=\"M13 7h1v1h-1z\"/><path fill=\"#040018\" d=\"M14 7h1v1h-1zM28 20h1v1h-1zM25 22h1v1h-1z\"/><path fill=\"#0c0020\" d=\"M15 7h1v1h-1z\"/><path fill=\"#181420\" d=\"M16 7h1v1h-1z\"/><path fill=\"#fcf8dc\" d=\"M18 7h1v1h-1zM23 8h1v1h-1zM5 9h1v1h-1zM20 9h1v1h-1zM22 9h1v1h-1zM22 10h1v1h-1zM15 11h1v1h-1zM20 11h1v1h-1z\"/><path fill=\"#fcf0d8\" d=\"M23 7h1v1h-1zM6 8h1v1h-1zM20 10h1v1h-1z\"/><path fill=\"#00001c\" d=\"M24 7h1v1h-1zM11 19h1v1h-1zM23 31h1v1h-1z\"/><path fill=\"#141428\" d=\"M3 8h1v1h-1z\"/><path fill=\"#fcf8ec\" d=\"M4 8h1v1h-1zM4 9h1v1h-1z\"/><path fill=\"#f494a0\" d=\"M5 8h1v1h-1z\"/><path fill=\"#f898ac\" d=\"M9 8h1v1h-1z\"/><path fill=\"#e8b880\" d=\"M18 8h1v1h-1z\"/><path fill=\"#78ace4\" d=\"M21 8h1v1h-1z\"/><path fill=\"#040024\" d=\"M24 8h1v1h-1z\"/><path fill=\"#181828\" d=\"M3 9h1v1h-1zM3 10h1v1h-1zM31 24h1v1h-1zM3 28h1v1h-1z\"/><path fill=\"#f8a0b0\" d=\"M6 9h1v1h-1z\"/><path fill=\"#f0f8f4\" d=\"M15 9h1v1h-1z\"/><path fill=\"#94b0cc\" d=\"M16 9h1v1h-1z\"/><path fill=\"#d47c90\" d=\"M4 10h1v1h-1z\"/><path fill=\"#fcac64\" d=\"M8 10h1v1h-1z\"/><path fill=\"#7cace8\" d=\"M12 10h1v1h-1z\"/><path fill=\"#ec90a0\" d=\"M19 10h1v1h-1z\"/><path fill=\"#fcf8d8\" d=\"M21 10h1v1h-1zM7 11h1v1h-1z\"/><path fill=\"#e06880\" d=\"M23 10h1v1h-1z\"/><path fill=\"#3c3848\" d=\"M2 11h1v1h-1z\"/><path fill=\"#ac6c84\" d=\"M3 11h1v1h-1z\"/><path fill=\"#fc849c\" d=\"M4 11h1v1h-1zM23 11h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM23 12h1v1h-1zM7 13h1v1h-1zM9 13h1v1h-1zM25 13h1v1h-1zM6 15h1v1h-1zM19 15h1v1h-1zM7 17h1v1h-1zM20 17h1v1h-1zM26 17h1v1h-1zM26 18h1v1h-1zM4 22h1v1h-1zM7 23h2v1h-2zM6 25h1v1h-1zM7 27h3v1h-3zM20 27h1v1h-1zM18 28h1v1h-1zM13 30h1v1h-1z\"/><path fill=\"#e05470\" d=\"M5 11h1v1h-1z\"/><path fill=\"#e05c74\" d=\"M6 11h1v1h-1zM22 11h1v1h-1zM10 12h1v1h-1z\"/><path fill=\"#fcd8d4\" d=\"M16 11h1v1h-1z\"/><path fill=\"#e48090\" d=\"M17 11h1v1h-1z\"/><path fill=\"#fcf0e4\" d=\"M18 11h1v1h-1z\"/><path fill=\"#e05874\" d=\"M21 11h1v1h-1z\"/><path fill=\"#fc8498\" d=\"M24 11h1v1h-1zM26 15h1v1h-1zM26 19h1v1h-1zM6 20h1v1h-1zM21 21h1v1h-1zM4 23h1v1h-1zM19 24h1v1h-1zM15 25h3v1h-3zM19 27h1v1h-1zM21 28h2v1h-2zM4 29h1v1h-1zM4 30h1v1h-1zM22 30h1v1h-1zM4 31h2v1h-2zM9 31h3v1h-3zM20 31h1v1h-1zM4 32h1v1h-1zM9 32h1v1h-1zM11 32h1v1h-1zM17 32h1v1h-1z\"/><path fill=\"#3c3c48\" d=\"M2 12h1v1h-1z\"/><path fill=\"#a86078\" d=\"M3 12h1v1h-1z\"/><path fill=\"#fc8098\" d=\"M5 12h1v1h-1zM22 12h1v1h-1zM24 12h1v1h-1zM3 13h4v1h-4zM10 13h1v1h-1zM16 13h8v1h-8zM3 14h7v1h-7zM16 14h6v1h-6zM23 14h2v1h-2zM2 15h4v1h-4zM7 15h1v1h-1zM20 15h2v1h-2zM23 15h3v1h-3zM2 16h6v1h-6zM21 16h6v1h-6zM2 17h5v1h-5zM21 17h5v1h-5zM2 18h5v1h-5zM21 18h5v1h-5zM3 19h4v1h-4zM21 19h5v1h-5zM3 20h3v1h-3zM21 20h5v1h-5zM3 21h4v1h-4zM22 21h3v1h-3zM5 22h2v1h-2zM22 22h2v1h-2zM5 23h2v1h-2zM20 23h4v1h-4zM5 24h2v1h-2zM8 24h2v1h-2zM20 24h4v1h-4zM7 25h8v1h-8zM18 25h5v1h-5zM7 26h4v1h-4zM12 26h10v1h-10zM10 27h9v1h-9zM5 28h3v1h-3zM9 28h9v1h-9zM9 29h5v1h-5zM16 29h4v1h-4zM5 30h1v1h-1zM8 30h2v1h-2zM11 30h1v1h-1zM15 30h6v1h-6zM3 31h1v1h-1zM7 31h2v1h-2zM12 31h1v1h-1zM15 31h1v1h-1zM17 31h3v1h-3zM8 32h1v1h-1zM12 32h1v1h-1zM16 32h1v1h-1zM18 32h2v1h-2z\"/><path fill=\"#e4647c\" d=\"M7 12h1v1h-1zM11 13h1v1h-1z\"/><path fill=\"#e05c78\" d=\"M8 12h1v1h-1zM15 13h1v1h-1z\"/><path fill=\"#e45c78\" d=\"M9 12h1v1h-1zM12 13h2v1h-2z\"/><path fill=\"#fcf0e0\" d=\"M14 12h1v1h-1z\"/><path fill=\"#e0647c\" d=\"M15 12h2v1h-2z\"/><path fill=\"#f4708c\" d=\"M17 12h1v1h-1z\"/><path fill=\"#e46078\" d=\"M18 12h1v1h-1z\"/><path fill=\"#e4607c\" d=\"M19 12h1v1h-1zM14 13h1v1h-1z\"/><path fill=\"#e0607c\" d=\"M20 12h1v1h-1z\"/><path fill=\"#fc809c\" d=\"M21 12h1v1h-1zM8 13h1v1h-1zM24 13h1v1h-1zM22 14h1v1h-1zM25 14h1v1h-1zM8 15h1v1h-1zM22 15h1v1h-1zM2 19h1v1h-1zM21 22h1v1h-1zM24 22h1v1h-1zM7 24h1v1h-1zM11 26h1v1h-1zM15 29h1v1h-1zM21 29h1v1h-1zM10 30h1v1h-1zM12 30h1v1h-1zM13 31h1v1h-1zM16 31h1v1h-1zM10 32h1v1h-1z\"/><path fill=\"#603044\" d=\"M2 13h1v1h-1z\"/><path fill=\"#683048\" d=\"M2 14h1v1h-1z\"/><path fill=\"#f88498\" d=\"M10 14h1v1h-1zM12 14h4v1h-4z\"/><path fill=\"#f88098\" d=\"M11 14h1v1h-1zM9 15h1v1h-1z\"/><path fill=\"#080418\" d=\"M26 14h1v1h-1z\"/><path fill=\"#300c20\" d=\"M1 15h1v1h-1z\"/><path fill=\"#fcacb0\" d=\"M10 15h1v1h-1zM12 17h1v1h-1z\"/><path fill=\"#fcb0b4\" d=\"M11 15h1v1h-1zM13 15h5v1h-5zM12 16h2v1h-2zM15 16h4v1h-4zM13 17h2v1h-2zM13 18h3v1h-3zM7 19h2v1h-2zM20 19h1v1h-1zM7 20h2v1h-2zM20 20h1v1h-1zM16 21h1v1h-1zM19 21h2v1h-2zM10 22h3v1h-3zM10 23h2v1h-2zM11 24h2v1h-2zM14 24h2v1h-2z\"/><path fill=\"#fcb0b0\" d=\"M12 15h1v1h-1zM11 16h1v1h-1zM9 17h1v1h-1zM19 17h1v1h-1zM8 18h1v1h-1zM14 19h2v1h-2zM8 21h1v1h-1zM8 22h2v1h-2zM16 22h1v1h-1zM19 22h1v1h-1zM10 24h1v1h-1zM16 24h2v1h-2z\"/><path fill=\"#f08894\" d=\"M18 15h1v1h-1z\"/><path fill=\"#000020\" d=\"M27 15h1v1h-1z\"/><path fill=\"#380c24\" d=\"M1 16h1v1h-1zM1 18h1v1h-1z\"/><path fill=\"#f87c90\" d=\"M8 16h1v1h-1zM20 22h1v1h-1z\"/><path fill=\"#fcb4b4\" d=\"M9 16h2v1h-2zM8 17h1v1h-1zM15 17h1v1h-1zM13 19h1v1h-1zM7 21h1v1h-1zM12 23h2v1h-2zM18 23h1v1h-1zM13 24h1v1h-1z\"/><path fill=\"#fcb0b8\" d=\"M14 16h1v1h-1z\"/><path fill=\"#f48094\" d=\"M19 16h1v1h-1z\"/><path fill=\"#fc7c98\" d=\"M20 16h1v1h-1zM7 30h1v1h-1z\"/><path fill=\"#340c20\" d=\"M1 17h1v1h-1z\"/><path fill=\"#f0c8c8\" d=\"M10 17h2v1h-2z\"/><path fill=\"#f4b0b4\" d=\"M16 17h1v1h-1z\"/><path fill=\"#f4c8c8\" d=\"M17 17h1v1h-1z\"/><path fill=\"#f8b0b4\" d=\"M18 17h1v1h-1zM18 22h1v1h-1zM15 23h1v1h-1z\"/><path fill=\"#f4a0a8\" d=\"M7 18h1v1h-1z\"/><path fill=\"#f0c4c8\" d=\"M9 18h1v1h-1z\"/><path fill=\"#fcfcfc\" d=\"M10 18h1v1h-1zM10 19h1v1h-1zM10 20h1v1h-1zM10 21h2v1h-2z\"/><path fill=\"#745c6c\" d=\"M12 18h1v1h-1z\"/><path fill=\"#e8b8bc\" d=\"M16 18h1v1h-1z\"/><path fill=\"#8c8c94\" d=\"M17 18h1v1h-1zM17 19h1v1h-1z\"/><path fill=\"#f8b8bc\" d=\"M19 18h1v1h-1z\"/><path fill=\"#f898a4\" d=\"M20 18h1v1h-1z\"/><path fill=\"#380c28\" d=\"M1 19h1v1h-1z\"/><path fill=\"#ecc4c4\" d=\"M9 19h1v1h-1zM9 20h1v1h-1z\"/><path fill=\"#080820\" d=\"M12 19h1v1h-1z\"/><path fill=\"#ecb8bc\" d=\"M16 19h1v1h-1z\"/><path fill=\"#00041c\" d=\"M18 19h1v1h-1z\"/><path fill=\"#ecb4b8\" d=\"M19 19h1v1h-1zM19 20h1v1h-1z\"/><path fill=\"#683044\" d=\"M2 20h1v1h-1z\"/><path fill=\"#040020\" d=\"M11 20h1v1h-1z\"/><path fill=\"#fcacb4\" d=\"M13 20h1v1h-1z\"/><path fill=\"#e4586c\" d=\"M14 20h1v1h-1z\"/><path fill=\"#d45464\" d=\"M15 20h1v1h-1z\"/><path fill=\"#ecb8b8\" d=\"M16 20h1v1h-1z\"/><path fill=\"#040824\" d=\"M18 20h1v1h-1z\"/><path fill=\"#14001c\" d=\"M26 20h1v1h-1z\"/><path fill=\"#080424\" d=\"M27 20h1v1h-1z\"/><path fill=\"#60344c\" d=\"M2 21h1v1h-1z\"/><path fill=\"#f8b4b4\" d=\"M9 21h1v1h-1z\"/><path fill=\"#f8b4b8\" d=\"M12 21h1v1h-1z\"/><path fill=\"#fcacac\" d=\"M13 21h1v1h-1z\"/><path fill=\"#fca8a8\" d=\"M14 21h1v1h-1z\"/><path fill=\"#fca8ac\" d=\"M15 21h1v1h-1z\"/><path fill=\"#f0d0d4\" d=\"M17 21h1v1h-1z\"/><path fill=\"#fcf8f8\" d=\"M18 21h1v1h-1z\"/><path fill=\"#fc889c\" d=\"M25 21h1v1h-1zM5 25h1v1h-1zM8 29h1v1h-1z\"/><path fill=\"#080828\" d=\"M26 21h1v1h-1zM26 25h1v1h-1z\"/><path fill=\"#f8f0d4\" d=\"M27 21h1v1h-1z\"/><path fill=\"#fce8d4\" d=\"M28 21h1v1h-1z\"/><path fill=\"#e8acbc\" d=\"M29 21h1v1h-1z\"/><path fill=\"#582034\" d=\"M2 22h1v1h-1z\"/><path fill=\"#f47088\" d=\"M3 22h1v1h-1z\"/><path fill=\"#f87c94\" d=\"M7 22h1v1h-1z\"/><path fill=\"#fcb8b8\" d=\"M13 22h1v1h-1zM9 23h1v1h-1zM14 23h1v1h-1z\"/><path fill=\"#301824\" d=\"M14 22h1v1h-1z\"/><path fill=\"#38141c\" d=\"M15 22h1v1h-1z\"/><path fill=\"#f8b0b0\" d=\"M17 22h1v1h-1z\"/><path fill=\"#fcf0d4\" d=\"M26 22h1v1h-1zM28 22h1v1h-1z\"/><path fill=\"#f8acb4\" d=\"M27 22h1v1h-1z\"/><path fill=\"#fcf0d0\" d=\"M29 22h1v1h-1z\"/><path fill=\"#f8f0dc\" d=\"M30 22h1v1h-1z\"/><path fill=\"#181424\" d=\"M31 22h1v1h-1z\"/><path fill=\"#3c3844\" d=\"M2 23h1v1h-1z\"/><path fill=\"#b07088\" d=\"M3 23h1v1h-1z\"/><path fill=\"#f0b8ac\" d=\"M16 23h1v1h-1z\"/><path fill=\"#fcd0c0\" d=\"M17 23h1v1h-1z\"/><path fill=\"#f88c9c\" d=\"M19 23h1v1h-1z\"/><path fill=\"#fc88a0\" d=\"M24 23h1v1h-1z\"/><path fill=\"#bcc0c4\" d=\"M26 23h1v1h-1z\"/><path fill=\"#fcf0cc\" d=\"M27 23h1v1h-1z\"/><path fill=\"#f4f4d8\" d=\"M28 23h1v1h-1z\"/><path fill=\"#90b4dc\" d=\"M29 23h1v1h-1z\"/><path fill=\"#181c28\" d=\"M31 23h1v1h-1z\"/><path fill=\"#383c48\" d=\"M2 24h1v1h-1z\"/><path fill=\"#984864\" d=\"M3 24h1v1h-1z\"/><path fill=\"#fc7c94\" d=\"M4 24h1v1h-1zM6 26h1v1h-1zM20 28h1v1h-1zM5 29h2v1h-2zM22 31h1v1h-1z\"/><path fill=\"#f48494\" d=\"M18 24h1v1h-1z\"/><path fill=\"#dc5070\" d=\"M24 24h1v1h-1z\"/><path fill=\"#c4c8cc\" d=\"M26 24h1v1h-1z\"/><path fill=\"#c0c4c8\" d=\"M27 24h1v1h-1zM27 25h1v1h-1z\"/><path fill=\"#c0c4c4\" d=\"M28 24h1v1h-1z\"/><path fill=\"#fcecd0\" d=\"M29 24h1v1h-1z\"/><path fill=\"#e0dcdc\" d=\"M30 24h1v1h-1z\"/><path fill=\"#141420\" d=\"M3 25h1v1h-1z\"/><path fill=\"#c85c78\" d=\"M4 25h1v1h-1z\"/><path fill=\"#dc5874\" d=\"M23 25h1v1h-1z\"/><path fill=\"#04001c\" d=\"M24 25h1v1h-1z\"/><path fill=\"#c4c4c8\" d=\"M28 25h1v1h-1z\"/><path fill=\"#c4c4cc\" d=\"M29 25h1v1h-1z\"/><path fill=\"#000010\" d=\"M30 25h1v1h-1z\"/><path fill=\"#080420\" d=\"M4 26h1v1h-1z\"/><path fill=\"#d05474\" d=\"M5 26h1v1h-1z\"/><path fill=\"#dc4c6c\" d=\"M22 26h1v1h-1z\"/><path fill=\"#bcc0c8\" d=\"M27 26h1v1h-1z\"/><path fill=\"#d85478\" d=\"M6 27h1v1h-1z\"/><path fill=\"#e45874\" d=\"M21 27h1v1h-1z\"/><path fill=\"#f8b064\" d=\"M26 27h1v1h-1zM25 29h1v1h-1zM25 31h1v1h-1z\"/><path fill=\"#000014\" d=\"M28 27h1v1h-1z\"/><path fill=\"#e8849c\" d=\"M4 28h1v1h-1z\"/><path fill=\"#cc2850\" d=\"M8 28h1v1h-1z\"/><path fill=\"#cc3458\" d=\"M19 28h1v1h-1z\"/><path fill=\"#fc8094\" d=\"M23 28h1v1h-1zM23 29h1v1h-1zM3 30h1v1h-1z\"/><path fill=\"#f8b468\" d=\"M26 28h1v1h-1z\"/><path fill=\"#f0ac68\" d=\"M27 28h1v1h-1z\"/><path fill=\"#343440\" d=\"M2 29h1v1h-1z\"/><path fill=\"#b06c84\" d=\"M3 29h1v1h-1z\"/><path fill=\"#d03860\" d=\"M7 29h1v1h-1zM14 30h1v1h-1z\"/><path fill=\"#d0345c\" d=\"M14 29h1v1h-1zM6 30h1v1h-1zM6 31h1v1h-1z\"/><path fill=\"#cc3c5c\" d=\"M20 29h1v1h-1z\"/><path fill=\"#fc7c90\" d=\"M22 29h1v1h-1z\"/><path fill=\"#f8ac5c\" d=\"M26 29h1v1h-1z\"/><path fill=\"#68344c\" d=\"M2 30h1v1h-1z\"/><path fill=\"#d02c58\" d=\"M21 30h1v1h-1z\"/><path fill=\"#f090a4\" d=\"M23 30h1v1h-1z\"/><path fill=\"#08000c\" d=\"M24 30h1v1h-1z\"/><path fill=\"#f8b060\" d=\"M25 30h1v1h-1z\"/><path fill=\"#d4884c\" d=\"M26 30h1v1h-1z\"/><path fill=\"#643448\" d=\"M2 31h1v1h-1z\"/><path fill=\"#c4486c\" d=\"M14 31h1v1h-1z\"/><path fill=\"#d4385c\" d=\"M21 31h1v1h-1z\"/><path fill=\"#fcb468\" d=\"M24 31h1v1h-1z\"/><path fill=\"#c4805c\" d=\"M26 31h1v1h-1z\"/><path fill=\"#5c4454\" d=\"M2 32h1v1h-1z\"/><path fill=\"#ec94a8\" d=\"M3 32h1v1h-1z\"/><path fill=\"#f48498\" d=\"M5 32h1v1h-1z\"/><path fill=\"#c03858\" d=\"M6 32h1v1h-1z\"/><path fill=\"#e088a0\" d=\"M7 32h1v1h-1z\"/><path fill=\"#b45474\" d=\"M13 32h1v1h-1z\"/><path fill=\"#0c0010\" d=\"M14 32h1v1h-1z\"/><path fill=\"#bc5470\" d=\"M15 32h1v1h-1z\"/><path fill=\"#d88498\" d=\"M20 32h1v1h-1z\"/><path fill=\"#c03c5c\" d=\"M21 32h1v1h-1z\"/><path fill=\"#f48c9c\" d=\"M22 32h1v1h-1z\"/><path fill=\"#280824\" d=\"M23 32h1v1h-1z\"/><path fill=\"#d8ac7c\" d=\"M24 32h1v1h-1z\"/><path fill=\"#b88060\" d=\"M25 32h1v1h-1z\"/><path fill=\"#000420\" d=\"M26 32h1v1h-1z\"/><path fill=\"#444448\" d=\"M2 33h1v1h-1z\"/><path fill=\"#4c3848\" d=\"M3 33h1v1h-1z\"/><path fill=\"#602c44\" d=\"M4 33h1v1h-1z\"/><path fill=\"#583044\" d=\"M5 33h1v1h-1zM22 33h1v1h-1z\"/><path fill=\"#5c304c\" d=\"M6 33h1v1h-1z\"/><path fill=\"#302c38\" d=\"M7 33h1v1h-1z\"/><path fill=\"#602c40\" d=\"M8 33h1v1h-1z\"/><path fill=\"#fc90a4\" d=\"M9 33h1v1h-1z\"/><path fill=\"#fc98ac\" d=\"M10 33h1v1h-1z\"/><path fill=\"#e46080\" d=\"M11 33h1v1h-1z\"/><path fill=\"#54182c\" d=\"M12 33h1v1h-1z\"/><path fill=\"#343448\" d=\"M13 33h1v1h-1z\"/><path fill=\"#3c303c\" d=\"M15 33h1v1h-1z\"/><path fill=\"#641028\" d=\"M16 33h1v1h-1z\"/><path fill=\"#f08498\" d=\"M17 33h1v1h-1z\"/><path fill=\"#fc90a0\" d=\"M18 33h1v1h-1z\"/><path fill=\"#64283c\" d=\"M19 33h1v1h-1z\"/><path fill=\"#3c3444\" d=\"M20 33h1v1h-1z\"/><path fill=\"#5c3048\" d=\"M21 33h1v1h-1z\"/><path fill=\"#583444\" d=\"M23 33h1v1h-1z\"/><path fill=\"#2c2c38\" d=\"M26 33h1v1h-1z\"/><path fill=\"#381830\" d=\"M9 34h1v1h-1z\"/><path fill=\"#301024\" d=\"M10 34h1v1h-1z\"/><path fill=\"#380820\" d=\"M11 34h1v1h-1z\"/><path fill=\"#340c24\" d=\"M17 34h1v1h-1z\"/><path fill=\"#30142c\" d=\"M18 34h1v1h-1z\"/></svg>",
+    av1: "<svg viewBox=\"0 0 32 32\" width=\"100%\" height=\"100%\" shape-rendering=\"crispEdges\"><path fill=\"#000000\" d=\"M13 1h5v1h-5zM20 1h5v1h-5zM12 2h1v1h-1zM17 2h3v1h-3zM25 2h1v1h-1zM11 3h3v1h-3zM24 3h2v1h-2zM8 4h2v1h-2zM16 4h1v1h-1zM20 4h1v1h-1zM27 4h1v1h-1zM7 5h1v1h-1zM22 5h2v1h-2zM28 5h1v1h-1zM8 6h3v1h-3zM18 6h1v1h-1zM27 6h1v1h-1zM8 7h1v1h-1zM12 7h2v1h-2zM24 7h1v1h-1zM28 7h1v1h-1zM7 8h1v1h-1zM11 8h1v1h-1zM25 8h1v1h-1zM29 8h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM15 9h1v1h-1zM18 9h3v1h-3zM26 9h1v1h-1zM30 9h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM14 10h1v1h-1zM17 10h2v1h-2zM21 10h1v1h-1zM26 10h1v1h-1zM30 10h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM13 11h5v1h-5zM22 11h1v1h-1zM28 11h1v1h-1zM31 11h1v1h-1zM7 12h1v1h-1zM11 12h1v1h-1zM24 12h1v1h-1zM27 12h1v1h-1zM29 12h1v1h-1zM8 13h1v1h-1zM11 13h1v1h-1zM15 13h2v1h-2zM21 13h2v1h-2zM25 13h1v1h-1zM27 13h2v1h-2zM8 14h2v1h-2zM11 14h1v1h-1zM15 14h2v1h-2zM21 14h2v1h-2zM25 14h1v1h-1zM27 14h2v1h-2zM9 15h1v1h-1zM11 15h1v1h-1zM25 15h2v1h-2zM9 16h1v1h-1zM11 16h1v1h-1zM25 16h1v1h-1zM9 17h2v1h-2zM27 17h1v1h-1zM10 18h1v1h-1zM27 18h1v1h-1zM26 19h1v1h-1zM10 20h1v1h-1zM14 20h1v1h-1zM18 20h1v1h-1zM22 20h1v1h-1zM26 20h2v1h-2zM9 21h1v1h-1zM13 21h1v1h-1zM18 21h1v1h-1zM23 21h1v1h-1zM8 22h1v1h-1zM12 22h1v1h-1zM18 22h1v1h-1zM24 22h1v1h-1zM28 22h1v1h-1zM8 23h1v1h-1zM12 23h1v1h-1zM18 23h1v1h-1zM24 23h1v1h-1zM28 23h1v1h-1zM9 24h1v1h-1zM13 24h1v1h-1zM17 24h1v1h-1zM19 24h1v1h-1zM23 24h1v1h-1zM10 25h3v1h-3zM14 25h3v1h-3zM20 25h3v1h-3zM24 25h4v1h-4zM2 27h1v1h-1zM4 28h1v1h-1zM5 29h27v1h-27zM6 30h1v1h-1zM10 30h1v1h-1zM7 31h3v1h-3z\"/><path fill=\"#2c2424\" d=\"M13 2h4v1h-4zM20 2h5v1h-5zM14 3h10v1h-10zM10 4h6v1h-6zM17 4h3v1h-3zM21 4h6v1h-6zM8 5h14v1h-14zM24 5h4v1h-4zM11 6h7v1h-7zM19 6h8v1h-8zM9 7h3v1h-3zM14 7h10v1h-10zM25 7h3v1h-3zM8 8h3v1h-3zM12 8h13v1h-13zM26 8h3v1h-3zM7 9h2v1h-2zM10 9h5v1h-5zM16 9h2v1h-2zM21 9h5v1h-5zM27 9h3v1h-3zM7 10h1v1h-1zM9 10h5v1h-5zM15 10h2v1h-2zM22 10h4v1h-4zM27 10h3v1h-3zM6 11h1v1h-1zM8 11h5v1h-5zM23 11h5v1h-5zM29 11h2v1h-2zM8 12h3v1h-3zM25 12h2v1h-2zM28 12h1v1h-1zM9 13h2v1h-2zM26 13h1v1h-1zM10 14h1v1h-1zM26 14h1v1h-1zM10 15h1v1h-1zM27 15h1v1h-1zM10 16h1v1h-1zM26 16h2v1h-2zM11 17h2v1h-2zM24 17h3v1h-3zM11 18h3v1h-3zM23 18h4v1h-4zM11 19h15v1h-15zM11 20h3v1h-3zM15 20h3v1h-3zM19 20h3v1h-3zM23 20h3v1h-3zM10 21h3v1h-3zM14 21h4v1h-4zM19 21h4v1h-4zM24 21h4v1h-4zM9 22h3v1h-3zM13 22h5v1h-5zM19 22h5v1h-5zM25 22h3v1h-3zM9 23h3v1h-3zM13 23h5v1h-5zM19 23h5v1h-5zM25 23h3v1h-3zM16 24h1v1h-1zM20 24h1v1h-1zM26 24h1v1h-1z\"/><path fill=\"#fca0a8\" d=\"M19 10h2v1h-2zM18 11h4v1h-4zM12 12h3v1h-3zM16 12h5v1h-5zM22 12h2v1h-2zM12 13h2v1h-2zM17 13h3v1h-3zM23 13h2v1h-2zM12 14h2v1h-2zM17 14h1v1h-1zM19 14h1v1h-1zM23 14h2v1h-2zM12 15h3v1h-3zM16 15h5v1h-5zM22 15h3v1h-3zM12 16h13v1h-13zM13 17h11v1h-11zM14 18h9v1h-9z\"/><path fill=\"#fcfcfc\" d=\"M15 12h1v1h-1zM21 12h1v1h-1zM14 13h1v1h-1zM20 13h1v1h-1zM14 14h1v1h-1zM20 14h1v1h-1zM15 15h1v1h-1zM21 15h1v1h-1z\"/><path fill=\"#bc6870\" d=\"M30 12h1v1h-1zM7 13h1v1h-1zM31 13h1v1h-1zM6 14h1v1h-1zM31 14h1v1h-1zM6 15h1v1h-1zM31 15h1v1h-1zM2 16h5v1h-5zM31 16h1v1h-1zM6 17h2v1h-2zM31 17h1v1h-1zM7 18h1v1h-1zM31 18h1v1h-1zM1 19h1v1h-1zM8 19h1v1h-1zM31 19h1v1h-1zM1 20h1v1h-1zM8 20h2v1h-2zM31 20h1v1h-1zM1 21h1v1h-1zM8 21h1v1h-1zM31 21h1v1h-1zM1 22h1v1h-1zM29 22h3v1h-3zM31 23h1v1h-1zM2 24h1v1h-1zM8 24h1v1h-1zM31 24h1v1h-1zM2 25h1v1h-1zM8 25h1v1h-1zM31 25h1v1h-1zM2 26h1v1h-1zM8 26h2v1h-2zM30 26h1v1h-1zM3 27h29v1h-29z\"/><path fill=\"#fcc8cc\" d=\"M29 13h2v1h-2zM7 14h1v1h-1zM30 14h1v1h-1zM7 15h1v1h-1zM3 17h3v1h-3zM5 18h2v1h-2zM6 19h2v1h-2zM7 20h1v1h-1zM29 23h2v1h-2zM18 24h1v1h-1zM28 24h3v1h-3zM9 25h1v1h-1zM13 25h1v1h-1zM17 25h3v1h-3zM23 25h1v1h-1zM28 25h3v1h-3z\"/><path fill=\"#e04454\" d=\"M18 14h1v1h-1z\"/><path fill=\"#fca4ac\" d=\"M29 14h1v1h-1zM8 15h1v1h-1zM28 15h3v1h-3zM7 16h2v1h-2zM28 16h3v1h-3zM8 17h1v1h-1zM28 17h3v1h-3zM3 18h2v1h-2zM8 18h2v1h-2zM28 18h3v1h-3zM2 19h4v1h-4zM9 19h2v1h-2zM27 19h4v1h-4zM2 20h5v1h-5zM28 20h3v1h-3zM2 21h6v1h-6zM28 21h3v1h-3zM2 22h6v1h-6zM3 23h5v1h-5zM3 24h5v1h-5zM3 25h5v1h-5zM3 26h5v1h-5zM10 26h20v1h-20zM31 26h1v1h-1z\"/><path fill=\"#f8c0c4\" d=\"M2 17h1v1h-1zM2 18h1v1h-1z\"/><path fill=\"#f8a0a8\" d=\"M2 23h1v1h-1z\"/><path fill=\"#8c78cc\" d=\"M10 24h3v1h-3zM14 24h2v1h-2zM21 24h2v1h-2zM24 24h2v1h-2zM27 24h1v1h-1z\"/><path fill=\"#c08c50\" d=\"M5 28h27v1h-27zM9 30h1v1h-1z\"/><path fill=\"#e0a474\" d=\"M7 30h2v1h-2z\"/></svg>",
+    av2: "<svg viewBox=\"0 0 32 32\" width=\"100%\" height=\"100%\" shape-rendering=\"crispEdges\"><path fill=\"#000000\" d=\"M10 1h4v1h-4zM15 1h5v1h-5zM10 2h4v1h-4zM15 2h5v1h-5zM15 3h1v1h-1zM12 4h6v1h-6zM11 5h1v1h-1zM18 5h1v1h-1zM10 6h1v1h-1zM19 6h1v1h-1zM9 7h1v1h-1zM20 7h1v1h-1zM9 8h1v1h-1zM20 8h2v1h-2zM22 9h1v1h-1zM6 10h1v1h-1zM23 10h1v1h-1zM6 11h1v1h-1zM23 11h1v1h-1zM5 12h1v1h-1zM24 12h1v1h-1zM5 13h1v1h-1zM24 13h1v1h-1zM4 14h2v1h-2zM25 14h1v1h-1zM4 15h1v1h-1zM25 15h1v1h-1zM4 16h1v1h-1zM25 16h1v1h-1zM4 17h1v1h-1zM25 17h1v1h-1zM4 18h1v1h-1zM12 18h1v1h-1zM18 18h1v1h-1zM4 19h1v1h-1zM12 19h1v1h-1zM18 19h1v1h-1zM4 20h1v1h-1zM5 21h1v1h-1zM5 22h1v1h-1zM6 23h1v1h-1zM23 23h1v1h-1zM22 24h1v1h-1zM7 25h1v1h-1zM6 26h1v1h-1zM10 26h1v1h-1zM14 26h1v1h-1zM19 26h1v1h-1zM22 26h2v1h-2zM5 27h1v1h-1zM9 27h1v1h-1zM14 27h1v1h-1zM20 27h1v1h-1zM24 27h1v1h-1zM4 28h1v1h-1zM8 28h1v1h-1zM14 28h1v1h-1zM25 28h1v1h-1zM4 29h1v1h-1zM14 29h2v1h-2zM25 29h1v1h-1zM6 30h3v1h-3zM10 30h3v1h-3zM17 30h3v1h-3zM21 30h3v1h-3z\"/><path fill=\"#9c9c9c\" d=\"M14 2h1v1h-1zM14 3h1v1h-1z\"/><path fill=\"#d42c24\" d=\"M12 5h2v1h-2zM11 6h2v1h-2zM10 7h3v1h-3z\"/><path fill=\"#fcd004\" d=\"M14 5h2v1h-2zM13 6h3v1h-3zM13 7h4v1h-4z\"/><path fill=\"#3430d0\" d=\"M16 5h2v1h-2zM16 6h3v1h-3zM17 7h3v1h-3z\"/><path fill=\"#cc2820\" d=\"M10 8h3v1h-3z\"/><path fill=\"#f4c804\" d=\"M13 8h4v1h-4z\"/><path fill=\"#3030cc\" d=\"M17 8h3v1h-3z\"/><path fill=\"#f8dc84\" d=\"M7 9h15v1h-15zM7 10h16v1h-16zM7 11h16v1h-16zM6 12h18v1h-18zM6 13h18v1h-18zM6 14h4v1h-4zM20 14h5v1h-5zM5 15h3v1h-3zM22 15h3v1h-3zM5 16h3v1h-3zM22 16h3v1h-3zM5 17h3v1h-3zM22 17h3v1h-3zM5 18h3v1h-3zM22 18h3v1h-3zM5 19h3v1h-3zM22 19h2v1h-2zM5 20h3v1h-3zM22 20h2v1h-2zM6 21h2v1h-2zM22 21h2v1h-2zM7 22h2v1h-2zM21 22h2v1h-2zM7 23h16v1h-16zM7 24h15v1h-15zM8 25h13v1h-13zM7 26h3v1h-3zM11 26h3v1h-3zM15 26h4v1h-4zM20 26h2v1h-2zM6 27h3v1h-3zM10 27h4v1h-4zM15 27h5v1h-5zM21 27h3v1h-3zM5 28h3v1h-3zM9 28h5v1h-5zM15 28h6v1h-6zM22 28h3v1h-3zM12 29h1v1h-1zM17 29h1v1h-1zM22 29h1v1h-1z\"/><path fill=\"#fc9ca8\" d=\"M10 14h10v1h-10zM9 15h12v1h-12zM8 16h13v1h-13zM8 17h2v1h-2zM13 17h4v1h-4zM19 17h2v1h-2zM8 18h2v1h-2zM13 18h4v1h-4zM19 18h2v1h-2zM8 19h2v1h-2zM13 19h1v1h-1zM15 19h2v1h-2zM19 19h2v1h-2zM8 20h3v1h-3zM13 20h4v1h-4zM19 20h2v1h-2zM8 21h13v1h-13zM10 22h10v1h-10z\"/><path fill=\"#f8dc80\" d=\"M8 15h1v1h-1z\"/><path fill=\"#f8d884\" d=\"M21 15h1v1h-1z\"/><path fill=\"#fcb09c\" d=\"M21 16h1v1h-1zM21 17h1v1h-1zM21 18h1v1h-1zM21 19h1v1h-1zM21 20h1v1h-1zM21 21h1v1h-1z\"/><path fill=\"#600c0c\" d=\"M27 16h3v1h-3zM27 17h3v1h-3zM25 18h2v1h-2zM30 18h1v1h-1zM24 19h1v1h-1zM31 19h1v1h-1zM24 20h1v1h-1zM24 21h1v1h-1zM24 22h1v1h-1zM25 23h2v1h-2zM26 24h1v1h-1zM27 25h1v1h-1zM27 26h1v1h-1zM29 28h1v1h-1zM30 29h1v1h-1zM31 30h1v1h-1z\"/><path fill=\"#fcd4d8\" d=\"M10 17h1v1h-1z\"/><path fill=\"#fcfcfc\" d=\"M11 17h2v1h-2zM17 17h2v1h-2zM10 18h1v1h-1zM17 18h1v1h-1zM10 19h1v1h-1zM17 19h1v1h-1zM11 20h2v1h-2zM17 20h2v1h-2z\"/><path fill=\"#e0e0e0\" d=\"M11 18h1v1h-1zM11 19h1v1h-1z\"/><path fill=\"#ec2c28\" d=\"M27 18h3v1h-3zM25 19h2v1h-2zM29 19h2v1h-2zM25 20h2v1h-2zM29 20h3v1h-3zM25 21h2v1h-2zM28 21h4v1h-4zM26 22h6v1h-6zM27 23h5v1h-5zM27 24h5v1h-5zM28 25h4v1h-4zM29 26h3v1h-3zM29 27h3v1h-3zM30 28h2v1h-2z\"/><path fill=\"#e04454\" d=\"M14 19h1v1h-1z\"/><path fill=\"#fc7070\" d=\"M27 19h2v1h-2zM27 20h2v1h-2zM27 21h1v1h-1z\"/><path fill=\"#90804c\" d=\"M6 22h1v1h-1z\"/><path fill=\"#fcb898\" d=\"M9 22h1v1h-1zM20 22h1v1h-1z\"/><path fill=\"#988450\" d=\"M23 22h1v1h-1z\"/><path fill=\"#b4201c\" d=\"M25 22h1v1h-1z\"/><path fill=\"#b0a060\" d=\"M21 25h1v1h-1z\"/><path fill=\"#540808\" d=\"M28 26h1v1h-1z\"/><path fill=\"#443c24\" d=\"M21 28h1v1h-1z\"/><path fill=\"#786c40\" d=\"M5 29h1v1h-1zM9 29h1v1h-1zM13 29h1v1h-1zM16 29h1v1h-1zM20 29h1v1h-1zM24 29h1v1h-1z\"/><path fill=\"#f8b490\" d=\"M6 29h1v1h-1z\"/><path fill=\"#f8b890\" d=\"M7 29h1v1h-1zM10 29h2v1h-2zM18 29h2v1h-2zM23 29h1v1h-1z\"/><path fill=\"#804c50\" d=\"M8 29h1v1h-1z\"/><path fill=\"#b0706c\" d=\"M21 29h1v1h-1z\"/><path fill=\"#a41c18\" d=\"M31 29h1v1h-1z\"/></svg>",
+    av3: "<svg viewBox=\"0 0 32 32\" width=\"100%\" height=\"100%\" shape-rendering=\"crispEdges\"><path fill=\"#000000\" d=\"M4 3h2v1h-2zM7 3h1v1h-1zM24 3h1v1h-1zM26 3h2v1h-2zM3 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM23 4h1v1h-1zM25 4h1v1h-1zM4 5h1v1h-1zM8 5h2v1h-2zM12 5h8v1h-8zM22 5h2v1h-2zM27 5h1v1h-1zM3 6h4v1h-4zM9 6h2v1h-2zM21 6h3v1h-3zM26 6h3v1h-3zM6 7h1v1h-1zM8 7h1v1h-1zM24 7h1v1h-1zM26 7h1v1h-1zM7 8h1v1h-1zM25 8h1v1h-1zM7 9h1v1h-1zM25 9h1v1h-1zM6 10h2v1h-2zM25 10h1v1h-1zM6 11h1v1h-1zM26 11h1v1h-1zM5 12h2v1h-2zM26 12h1v1h-1zM4 13h1v1h-1zM27 13h1v1h-1zM4 14h1v1h-1zM27 14h1v1h-1zM4 15h1v1h-1zM27 15h1v1h-1zM4 16h1v1h-1zM13 16h1v1h-1zM19 16h2v1h-2zM27 16h1v1h-1zM4 17h1v1h-1zM13 17h1v1h-1zM19 17h2v1h-2zM27 17h1v1h-1zM5 18h1v1h-1zM13 18h1v1h-1zM19 18h2v1h-2zM26 18h1v1h-1zM5 19h1v1h-1zM15 19h2v1h-2zM26 19h1v1h-1zM5 20h2v1h-2zM15 20h1v1h-1zM17 20h12v1h-12zM6 21h1v1h-1zM16 21h1v1h-1zM29 21h3v1h-3zM7 22h1v1h-1zM24 22h4v1h-4zM9 23h1v1h-1zM23 23h1v1h-1zM25 23h1v1h-1zM28 23h4v1h-4zM6 24h3v1h-3zM11 24h1v1h-1zM16 24h1v1h-1zM24 24h2v1h-2zM5 25h1v1h-1zM16 25h1v1h-1zM20 25h1v1h-1zM25 25h1v1h-1zM4 26h1v1h-1zM10 26h1v1h-1zM16 26h1v1h-1zM21 26h1v1h-1zM26 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM15 27h2v1h-2zM21 27h1v1h-1zM27 27h1v1h-1zM5 28h1v1h-1zM14 28h1v1h-1zM17 28h1v1h-1zM20 28h1v1h-1zM26 28h1v1h-1zM28 28h4v1h-4zM6 29h8v1h-8zM18 29h2v1h-2zM21 29h5v1h-5zM29 29h1v1h-1z\"/><path fill=\"#fc649c\" d=\"M4 4h2v1h-2zM7 4h1v1h-1zM24 4h1v1h-1zM26 4h2v1h-2zM5 5h3v1h-3zM24 5h3v1h-3zM11 6h10v1h-10zM9 7h15v1h-15zM8 8h17v1h-17zM8 9h17v1h-17zM8 10h17v1h-17zM7 11h19v1h-19zM7 12h4v1h-4zM20 12h6v1h-6zM5 13h6v1h-6zM21 13h6v1h-6zM5 14h4v1h-4zM23 14h4v1h-4zM5 15h4v1h-4zM23 15h4v1h-4zM5 16h4v1h-4zM23 16h4v1h-4zM5 17h4v1h-4zM23 17h4v1h-4zM6 18h3v1h-3zM23 18h3v1h-3zM6 19h3v1h-3zM22 19h4v1h-4zM7 20h4v1h-4zM7 21h4v1h-4zM10 22h7v1h-7zM10 23h13v1h-13zM9 24h2v1h-2zM12 24h4v1h-4zM17 24h2v1h-2zM20 24h4v1h-4zM6 25h10v1h-10zM17 25h3v1h-3zM21 25h4v1h-4zM5 26h5v1h-5zM11 26h5v1h-5zM17 26h4v1h-4zM22 26h4v1h-4zM5 27h5v1h-5zM11 27h4v1h-4zM17 27h4v1h-4zM22 27h5v1h-5zM8 28h1v1h-1zM13 28h1v1h-1zM18 28h1v1h-1zM24 28h1v1h-1z\"/><path fill=\"#98c0e8\" d=\"M7 6h2v1h-2zM24 6h2v1h-2zM7 7h1v1h-1zM25 7h1v1h-1z\"/><path fill=\"#fcb0b4\" d=\"M11 12h9v1h-9zM11 13h10v1h-10zM9 14h14v1h-14zM9 15h3v1h-3zM14 15h4v1h-4zM20 15h3v1h-3zM9 16h3v1h-3zM14 16h4v1h-4zM21 16h2v1h-2zM9 17h3v1h-3zM14 17h4v1h-4zM21 17h2v1h-2zM9 18h3v1h-3zM14 18h2v1h-2zM17 18h1v1h-1zM21 18h2v1h-2zM9 19h6v1h-6zM17 19h5v1h-5zM11 20h4v1h-4zM11 21h5v1h-5z\"/><path fill=\"#fcfcfc\" d=\"M12 15h2v1h-2zM18 15h2v1h-2zM12 16h1v1h-1zM18 16h1v1h-1zM12 17h1v1h-1zM18 17h1v1h-1zM12 18h1v1h-1zM18 18h1v1h-1z\"/><path fill=\"#e04454\" d=\"M16 18h1v1h-1z\"/><path fill=\"#f0d488\" d=\"M16 20h1v1h-1zM17 21h12v1h-12zM29 22h1v1h-1z\"/><path fill=\"#100408\" d=\"M8 22h2v1h-2z\"/><path fill=\"#ec6090\" d=\"M17 22h7v1h-7z\"/><path fill=\"#b4984c\" d=\"M28 22h1v1h-1zM30 22h1v1h-1z\"/><path fill=\"#c4a454\" d=\"M31 22h1v1h-1z\"/><path fill=\"#c0c0c0\" d=\"M26 23h2v1h-2zM26 25h2v1h-2zM27 26h2v1h-2zM28 27h2v1h-2zM30 29h2v1h-2z\"/><path fill=\"#e45c8c\" d=\"M19 24h1v1h-1z\"/><path fill=\"#c84030\" d=\"M26 24h2v1h-2zM28 25h4v1h-4z\"/><path fill=\"#e0e4e4\" d=\"M28 24h4v1h-4zM29 26h3v1h-3zM30 27h2v1h-2z\"/><path fill=\"#b094f0\" d=\"M6 28h2v1h-2zM9 28h4v1h-4zM19 28h1v1h-1zM21 28h3v1h-3zM25 28h1v1h-1z\"/></svg>",
+    av4: "<svg viewBox=\"0 0 32 32\" width=\"100%\" height=\"100%\" shape-rendering=\"crispEdges\"><path fill=\"#000000\" d=\"M13 3h3v1h-3zM29 3h3v1h-3zM11 4h1v1h-1zM16 4h3v1h-3zM27 4h1v1h-1zM16 5h1v1h-1zM19 5h1v1h-1zM27 5h1v1h-1zM19 6h1v1h-1zM27 6h1v1h-1zM10 7h1v1h-1zM19 7h2v1h-2zM27 7h1v1h-1zM8 8h2v1h-2zM21 8h2v1h-2zM27 8h1v1h-1zM7 9h1v1h-1zM23 9h1v1h-1zM27 9h1v1h-1zM6 10h1v1h-1zM24 10h1v1h-1zM27 10h1v1h-1zM6 11h1v1h-1zM24 11h1v1h-1zM27 11h1v1h-1zM5 12h1v1h-1zM25 12h1v1h-1zM28 12h1v1h-1zM31 12h1v1h-1zM4 13h1v1h-1zM26 13h1v1h-1zM28 13h1v1h-1zM30 13h1v1h-1zM4 14h1v1h-1zM26 14h1v1h-1zM28 14h2v1h-2zM4 15h1v1h-1zM26 15h1v1h-1zM4 16h1v1h-1zM26 16h1v1h-1zM4 17h1v1h-1zM12 17h2v1h-2zM19 17h1v1h-1zM26 17h1v1h-1zM4 18h1v1h-1zM12 18h2v1h-2zM19 18h1v1h-1zM26 18h1v1h-1zM5 19h1v1h-1zM21 19h5v1h-5zM5 20h2v1h-2zM15 20h1v1h-1zM20 20h1v1h-1zM25 20h1v1h-1zM6 21h1v1h-1zM20 21h1v1h-1zM25 21h1v1h-1zM7 22h1v1h-1zM20 22h1v1h-1zM25 22h1v1h-1zM8 23h1v1h-1zM21 23h4v1h-4zM6 24h2v1h-2zM21 24h1v1h-1zM24 24h1v1h-1zM5 25h1v1h-1zM15 25h1v1h-1zM21 25h1v1h-1zM24 25h2v1h-2zM5 26h1v1h-1zM10 26h1v1h-1zM15 26h1v1h-1zM20 26h2v1h-2zM24 26h1v1h-1zM26 26h1v1h-1zM4 27h1v1h-1zM9 27h1v1h-1zM15 27h1v1h-1zM21 27h1v1h-1zM24 27h1v1h-1zM26 27h1v1h-1zM5 28h1v1h-1zM10 28h1v1h-1zM13 28h1v1h-1zM17 28h1v1h-1zM20 28h2v1h-2zM24 28h1v1h-1zM6 29h4v1h-4zM11 29h2v1h-2zM18 29h2v1h-2zM21 29h4v1h-4z\"/><path fill=\"#f8e488\" d=\"M12 4h4v1h-4zM12 5h4v1h-4zM17 5h2v1h-2zM12 6h4v1h-4zM17 6h2v1h-2zM12 7h7v1h-7zM10 8h1v1h-1zM14 8h4v1h-4zM19 8h2v1h-2zM8 9h5v1h-5zM15 9h2v1h-2zM18 9h5v1h-5zM7 10h17v1h-17zM7 11h8v1h-8zM16 11h8v1h-8zM6 12h7v1h-7zM18 12h7v1h-7zM5 13h7v1h-7zM19 13h7v1h-7zM5 14h6v1h-6zM20 14h6v1h-6zM5 15h4v1h-4zM22 15h4v1h-4zM5 16h3v1h-3zM23 16h3v1h-3zM5 17h2v1h-2zM8 17h1v1h-1zM22 17h1v1h-1zM24 17h2v1h-2zM5 18h4v1h-4zM22 18h4v1h-4zM6 19h3v1h-3zM7 20h3v1h-3zM7 21h4v1h-4zM8 22h12v1h-12zM9 23h12v1h-12zM8 24h13v1h-13zM6 25h5v1h-5zM12 25h3v1h-3zM16 25h5v1h-5zM6 26h4v1h-4zM11 26h4v1h-4zM16 26h4v1h-4zM25 26h1v1h-1zM6 27h3v1h-3zM10 27h4v1h-4zM17 27h4v1h-4zM7 28h1v1h-1zM12 28h1v1h-1zM18 28h1v1h-1z\"/><path fill=\"#fcfcfc\" d=\"M28 4h4v1h-4zM28 5h2v1h-2zM28 6h2v1h-2zM31 6h1v1h-1zM28 7h2v1h-2zM31 7h1v1h-1zM28 8h1v1h-1zM31 8h1v1h-1zM31 9h1v1h-1zM30 10h2v1h-2zM28 11h4v1h-4zM29 12h2v1h-2zM29 13h1v1h-1zM12 16h1v1h-1zM18 16h2v1h-2zM11 17h1v1h-1zM17 17h1v1h-1zM11 18h1v1h-1zM17 18h1v1h-1zM12 19h1v1h-1zM18 19h2v1h-2z\"/><path fill=\"#706028\" d=\"M11 5h1v1h-1zM11 6h1v1h-1zM11 7h1v1h-1z\"/><path fill=\"#4078a0\" d=\"M30 5h1v1h-1z\"/><path fill=\"#1c8c94\" d=\"M31 5h1v1h-1z\"/><path fill=\"#d4b450\" d=\"M16 6h1v1h-1zM12 8h2v1h-2zM18 8h1v1h-1zM13 9h2v1h-2zM17 9h1v1h-1zM15 11h1v1h-1zM13 12h1v1h-1zM17 12h1v1h-1zM12 13h1v1h-1zM18 13h1v1h-1zM11 14h1v1h-1zM19 14h1v1h-1zM9 15h2v1h-2zM20 15h2v1h-2zM8 16h1v1h-1zM22 16h1v1h-1zM7 17h1v1h-1zM23 17h1v1h-1z\"/><path fill=\"#b0547c\" d=\"M30 6h1v1h-1zM30 7h1v1h-1z\"/><path fill=\"#e4cc6c\" d=\"M11 8h1v1h-1z\"/><path fill=\"#f8c454\" d=\"M29 8h1v1h-1z\"/><path fill=\"#d83c3c\" d=\"M30 8h1v1h-1zM30 9h1v1h-1zM29 10h1v1h-1z\"/><path fill=\"#f8c860\" d=\"M28 9h1v1h-1z\"/><path fill=\"#e45854\" d=\"M29 9h1v1h-1z\"/><path fill=\"#e46460\" d=\"M28 10h1v1h-1z\"/><path fill=\"#fca4ac\" d=\"M14 12h3v1h-3zM13 13h5v1h-5zM12 14h7v1h-7zM11 15h9v1h-9zM9 16h3v1h-3zM13 16h5v1h-5zM20 16h2v1h-2zM9 17h2v1h-2zM14 17h3v1h-3zM20 17h2v1h-2zM9 18h2v1h-2zM14 18h1v1h-1zM16 18h1v1h-1zM20 18h2v1h-2zM9 19h3v1h-3zM13 19h5v1h-5zM20 19h1v1h-1zM10 20h5v1h-5zM16 20h4v1h-4zM11 21h9v1h-9z\"/><path fill=\"#343434\" d=\"M18 17h1v1h-1zM18 18h1v1h-1z\"/><path fill=\"#e04454\" d=\"M15 18h1v1h-1z\"/><path fill=\"#686868\" d=\"M21 20h2v1h-2zM21 22h4v1h-4zM22 24h2v1h-2zM23 25h1v1h-1zM23 26h1v1h-1zM23 27h1v1h-1zM23 28h1v1h-1z\"/><path fill=\"#949494\" d=\"M23 20h2v1h-2zM21 21h4v1h-4zM22 25h1v1h-1zM22 26h1v1h-1zM22 27h1v1h-1zM22 28h1v1h-1z\"/><path fill=\"#847848\" d=\"M11 25h1v1h-1z\"/><path fill=\"#e8d880\" d=\"M5 27h1v1h-1zM14 27h1v1h-1zM16 27h1v1h-1zM25 27h1v1h-1z\"/><path fill=\"#fc9ca8\" d=\"M6 28h1v1h-1zM8 28h2v1h-2zM11 28h1v1h-1zM19 28h1v1h-1z\"/></svg>"
+  };
+
+  function twIcon(name, size = 22, sw = 2) {
+    const s = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"`;
+    switch (name) {
+      case 'chevron-left': return `<svg ${s}><path d="M15 18l-6-6 6-6"/></svg>`;
+      case 'chevron-right': return `<svg ${s}><path d="M9 18l6-6-6-6"/></svg>`;
+      case 'notebook': return `<svg ${s}><path d="M2 6h4M2 10h4M2 14h4M2 18h4"/><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M16 2v20"/></svg>`;
+      case 'ellipsis': return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>`;
+      case 'mic': return `<svg ${s}><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>`;
+      case 'keyboard': return `<svg ${s}><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15h6"/></svg>`;
+      case 'smile': return `<svg ${s}><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M8 14.5c1.1 1.5 2.4 2.2 4 2.2s2.9-.7 4-2.2"/></svg>`;
+      case 'plus': return `<svg ${s}><path d="M12 5v14M5 12h14"/></svg>`;
+      case 'close': return `<svg ${s}><path d="M6 6l12 12M18 6 6 18"/></svg>`;
+      case 'send': return `<svg ${s}><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
+      case 'image': return `<svg ${s}><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`;
+      case 'camera': return `<svg ${s}><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`;
+      case 'star': return `<svg ${s}><path d="M11.5 2.9a.6.6 0 0 1 1 0l2.4 4.9a.6.6 0 0 0 .5.3l5.4.8a.6.6 0 0 1 .3 1l-3.9 3.8a.6.6 0 0 0-.2.6l.9 5.3a.6.6 0 0 1-.9.6l-4.8-2.5a.6.6 0 0 0-.6 0l-4.8 2.5a.6.6 0 0 1-.9-.6l.9-5.3a.6.6 0 0 0-.2-.6L2.2 9.9a.6.6 0 0 1 .3-1l5.4-.8a.6.6 0 0 0 .5-.3Z"/></svg>`;
+      case 'grid': return `<svg ${s}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`;
+      case 'bell': return `<svg ${s}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>`;
+      case 'maximize': return `<svg ${s}><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>`;
+      default: return '';
+    }
+  }
+
+  function appBadgeIcon(kind, size = 22) {
+    const r = size > 30 ? 14 : (size === 18 ? 5 : 6);
+    if (kind === 'tactics') {
+      return `<div style="width:${size}px;height:${size}px;border-radius:${r}px;background:#DDF0E6;border:1px solid #B3D9C5;display:grid;place-items:center;color:#1D6B48;flex-shrink:0;">
+        <svg width="${Math.round(size * 0.62)}" height="${Math.round(size * 0.62)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/><circle cx="12" cy="12" r="3"/></svg>
+      </div>`;
+    }
+    return `<div style="width:${size}px;height:${size}px;border-radius:${r}px;background:#FFF4D6;border:1px solid #F0D68A;display:grid;place-items:center;color:#B57908;flex-shrink:0;">
+      <svg width="${Math.round(size * 0.58)}" height="${Math.round(size * 0.58)}" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+    </div>`;
+  }
+
+  const SVG = {
+    octoSmall: `<div style="width:20px;height:20px;flex-shrink:0;">${REAL_PX.octo}</div>`,
+    sparkMini: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 001.3 1.3L21 12l-5.8 1.9a2 2 0 00-1.3 1.3L12 21l-1.9-5.8a2 2 0 00-1.3-1.3L3 12l5.8-1.9a2 2 0 001.3-1.3L12 3z"/></svg>`,
+    send: `<svg class="ico" viewBox="0 0 24 24"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
+    trophy: `<svg class="ico" viewBox="0 0 24 24"><path d="M6 9H4a2 2 0 010-4h2m12 4h2a2 2 0 000-4h-2M8 21h8m-4-4v4M6 4h12v5a6 6 0 01-12 0V4z"/></svg>`,
+    whistle: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#706982" stroke-width="1.8"><circle cx="10" cy="14" r="5"/><path d="M13.5 10.5L20 8v3l-5 2.5"/><path d="M10 5v2"/></svg>`,
+    statusIcons: `<svg width="44" height="11" viewBox="0 0 44 11" fill="currentColor">
+      <rect x="0" y="6" width="2.5" height="4" rx="0.8"/><rect x="4" y="4.5" width="2.5" height="5.5" rx="0.8"/>
+      <rect x="8" y="2.5" width="2.5" height="7.5" rx="0.8"/><rect x="12" y="1" width="2.5" height="9" rx="0.8"/>
+      <rect x="22" y="2" width="18" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/>
+      <rect x="23.8" y="3.6" width="12.5" height="4.3" rx="1"/><rect x="41" y="4.2" width="1.5" height="3" rx="0.6"/>
+    </svg>`
+  };
+
+  const TEAM_COLORS = {
+    '一队': '#6E7BF2',
+    '二队': '#E27461',
+    '三队': '#229A73',
+    '四队': '#9A6EE2'
+  };
+
+  function renderJerseySvg(team, num) {
+    const fill = TEAM_COLORS[team] || '#7168D6';
+    return `<svg width="25" height="25" viewBox="0 0 24 24">
+      <path d="M7 4l3 1.5h4L17 4l4 3.2-2.2 3.3-1.8-1V20H7V9.5l-1.8 1L3 7.2 7 4z" fill="${fill}"/>
+      <text x="12" y="15.5" text-anchor="middle" fill="#FFFFFF" font-size="7" font-weight="800" font-family="Avenir Next, sans-serif">${num}</text>
+    </svg>`;
+  }
+
+  const FORMATIONS = {
+    '2-3-2': [
+      { x: 50, y: 86 }, { x: 30, y: 66 }, { x: 70, y: 66 },
+      { x: 19, y: 45 }, { x: 50, y: 49 }, { x: 81, y: 45 },
+      { x: 34, y: 21 }, { x: 66, y: 21 }
+    ],
+    '3-3-1': [
+      { x: 50, y: 86 }, { x: 22, y: 68 }, { x: 50, y: 70 }, { x: 78, y: 68 },
+      { x: 21, y: 44 }, { x: 50, y: 47 }, { x: 79, y: 44 }, { x: 50, y: 19 }
+    ],
+    '3-2-2': [
+      { x: 50, y: 86 }, { x: 22, y: 68 }, { x: 50, y: 70 }, { x: 78, y: 68 },
+      { x: 35, y: 46 }, { x: 65, y: 46 }, { x: 33, y: 21 }, { x: 67, y: 21 }
+    ]
+  };
+
+  /* Real UFS Team 1 Roster from Turflare MCP */
+  const REAL_TEAM1 = [
+    { id: 'xuwei',   num: '115', name: '徐伟',   note: '门将镇守' },
+    { id: 'gao',     num: '62',  name: '郜明炅', note: '队长 (C)' },
+    { id: 'daqiu',   num: '114', name: '大邱',   note: '后防稳健' },
+    { id: 'sunmao',  num: '49',  name: '孙懋',   note: '秋联3助榜首' },
+    { id: 'haixing', num: '105', name: '海星',   note: '年度15助攻' },
+    { id: 'lizl',    num: '74',  name: '李贞良', note: '9球12助' },
+    { id: 'zeng',    num: '25',  name: '曾铭',   note: '年度29球' },
+    { id: 'song',    num: '4',   name: '宋洁',   note: '年度24球' },
+    { id: 'allen',   num: '14',  name: 'Allen',  note: '8球6助' },
+    { id: 'david',   num: '39',  name: 'David',  note: '4球10助' },
+    { id: 'ajax',    num: '11',  name: 'Ajax',   note: '6次助攻' },
+    { id: 'merc',    num: '95',  name: 'Mercedes', note: '轮换待命' }
+  ];
+
+  const state = {
+    colorMode: 'light',
+    showScope: false,
+    leftScreen: 'app',
+    rightScreen: 'app',
+    toastLeft: '',
+    toastRight: '',
+
+    leftChat: {
+      agentQuiet: false,
+      voiceMode: false,
+      plusOpen: false,
+      appSheetOpen: false,
+      privateSheetOpen: false,
+      hostMenuOpen: false,
+      pinned: true,
+      draft: '',
+      extraRows: []
+    },
+    rightChat: {
+      agentQuiet: false,
+      voiceMode: false,
+      plusOpen: false,
+      appSheetOpen: false,
+      privateSheetOpen: false,
+      hostMenuOpen: false,
+      pinned: true,
+      draft: '',
+      extraRows: []
+    },
+
+    /* Left Phone: Tactics Board with Bidirectional Explicit Swap + Opponent Scout Sheet */
+    formation: '2-3-2',
+    splitMidHalf: true,
+    activeSlot: 0,
+    selectedPitchIdx: null,
+    selectedBenchId: null,
+    scoutOpen: false,
+    slotLineups: [
+      ['xuwei', 'gao', 'daqiu', 'sunmao', 'haixing', 'lizl', 'zeng', 'song'],
+      ['xuwei', 'gao', 'ajax', 'david', 'haixing', 'allen', 'zeng', 'song'],
+      ['xuwei', 'daqiu', 'ajax', 'sunmao', 'david', 'lizl', 'allen', 'merc'],
+      ['xuwei', 'gao', 'daqiu', 'sunmao', 'haixing', 'lizl', 'zeng', 'song']
+    ],
+
+    /* Right Phone: Match Ratings (Clean Bottom without duplicate/ambiguous buttons) */
+    ratingTab: 'm2',
+    standingsKind: 'autumn',
+    modalPid: null,
+    formulaOpen: false,
+    posterOpen: false,
+    draftScore: 10,
+    draftTag: '帽子戏法',
+    draftComment: '',
+
+    m2Players: [
+      {
+        id: 'cym', team: '四队', num: '98', name: '陈意铭', pos: '年度33球金靴',
+        events: "14' 30' 45' 帽子戏法 + 38'助攻卡卡",
+        aiScore: 9.8,
+        aiReason: '独造4球（3球1助），包办上半场拉开分差关键进球。',
+        crowdBase: 9.7, votes: 12, myVote: null,
+        topTag: '双帽杀神', tagTone: 'honey',
+        quote: '年度33球真防不住，和卡卡俩人把二队防线冲烂了'
+      },
+      {
+        id: 'kaka', team: '四队', num: '2', name: '卡卡', pos: '锋线核心',
+        events: "7' 38' 59' 帽子戏法",
+        aiScore: 9.6,
+        aiReason: '开场7分钟闪击首开纪录，全场完成帽子戏法。',
+        crowdBase: 9.5, votes: 10, myVote: null,
+        topTag: '帽子戏法', tagTone: 'violet',
+        quote: '开场7分钟那脚直接把比赛定调了，射术太稳'
+      },
+      {
+        id: 'haixing_r', team: '一队', num: '105', name: '海星', pos: '外援·借给四队',
+        events: "14' 助攻陈意铭 · 连踢两场铁人",
+        aiScore: 8.1,
+        aiReason: '07:25刚踢完一队全场，08:45支援四队送出精准助攻。',
+        crowdBase: 9.6, votes: 9, myVote: null,
+        topTag: '最强雇佣兵 +1.5', tagTone: 'green',
+        quote: '踢完早场第一场接着当四队外援还能喂饼，体力怪兽！'
+      },
+      {
+        id: 'baoge', team: '二队', num: '54', name: '豹哥', pos: '18球17助双十',
+        events: "50' 破门（#87 Lan 助攻）",
+        aiScore: 7.9,
+        aiReason: '逆境下半场第50分钟扳回一城，二队前场最稳定威胁点。',
+        crowdBase: 8.7, votes: 8, myVote: null,
+        topTag: '扛着球队走', tagTone: 'berry',
+        quote: '大比分落后还在拼命逼抢追球，二队精气神担当'
+      },
+      {
+        id: 'ref_rock', team: '裁判', num: '哨', name: '主裁 Rock (四官 Jeff)', pos: '本场执法组',
+        events: '全场8粒进球流畅吹罚 · 0红黄牌',
+        aiScore: 8.0,
+        aiReason: '燃场官方执法记录：进球多节奏快，无争议牌罚。',
+        crowdBase: 9.3, votes: 11, myVote: null,
+        topTag: '静安科里纳', tagTone: 'violet',
+        quote: '大冷天吹早场辛苦！尺度很稳，跑位比球员还积极'
+      }
+    ],
+
+    m1Players: [
+      {
+        id: 'zeng_m1', team: '一队', num: '25', name: '曾铭', pos: '秋联4球',
+        events: "31' 制胜破门（#74 李贞良 助攻）",
+        aiScore: 8.8,
+        aiReason: '上半场第31分钟打入关键第2球，最终锁定胜局。',
+        crowdBase: 9.4, votes: 11, myVote: null,
+        topTag: '关键制胜', tagTone: 'violet',
+        quote: '既当燃场技术总监又进致胜球，球技代码双开花'
+      },
+      {
+        id: 'song_m1', team: '一队', num: '4', name: '宋洁', pos: '秋联4球',
+        events: "11' 首开纪录（#49 孙懋 助攻）",
+        aiScore: 8.7,
+        aiReason: '早场7点半开球第11分钟迅速破僵，助一队两连胜领跑。',
+        crowdBase: 9.1, votes: 9, myVote: null,
+        topTag: '早场破冰王', tagTone: 'honey',
+        quote: '别人早场还没睡醒，宋洁第11分钟已经进球了'
+      },
+      {
+        id: 'sunmao_m1', team: '一队', num: '49', name: '孙懋', pos: '秋联助攻王(3助)',
+        events: "11' 助攻宋洁 · 下半场防线顶住反扑",
+        aiScore: 8.3,
+        aiReason: '送出首球助攻，秋季联赛2场3助领跑助攻榜。',
+        crowdBase: 9.5, votes: 10, myVote: null,
+        topTag: '民选大脑 +1.2', tagTone: 'green',
+        quote: '中场梳理太舒服了，下半场三队狂攻全靠防线死顶下来'
+      },
+      {
+        id: 'liuwei_m1', team: '三队', num: '41', name: '刘伟', pos: '年度24球射手',
+        events: "69' 读秒破门（#5 蒋邈闻 助攻）",
+        aiScore: 8.2,
+        aiReason: '第69分钟接蒋邈闻助攻破门（虽未提报出勤名单，已由事件轴自动补全）。',
+        crowdBase: 8.9, votes: 8, myVote: null,
+        topTag: '永不放弃', tagTone: 'berry',
+        quote: '拼到第69分钟硬是破了一队的不失球金身，差点绝平！'
+      }
+    ]
+  };
+
+  function toast(side, msg) {
+    if (side === 'left') state.toastLeft = msg;
+    else state.toastRight = msg;
+    render();
+    setTimeout(() => {
+      if (side === 'left') state.toastLeft = '';
+      else state.toastRight = '';
+      render();
+    }, 2200);
+  }
+
+  function getCrowdVal(p) {
+    if (p.myVote == null) return p.crowdBase.toFixed(1);
+    return ((p.crowdBase * p.votes + p.myVote) / (p.votes + 1)).toFixed(1);
+  }
+
+  function buildPitchLines() {
+    return `<svg class="pitch-svg" viewBox="0 0 320 238" preserveAspectRatio="none">
+      <rect x="10" y="8" width="300" height="222" rx="6" fill="none" stroke="var(--pitch-line)" stroke-width="1.4"/>
+      <line x1="10" y1="119" x2="310" y2="119" stroke="var(--pitch-line)" stroke-width="1.4"/>
+      <circle cx="160" cy="119" r="29" fill="none" stroke="var(--pitch-line)" stroke-width="1.4"/>
+      <circle cx="160" cy="119" r="2" fill="var(--pitch-line)"/>
+      <rect x="96" y="8" width="128" height="33" fill="none" stroke="var(--pitch-line)" stroke-width="1.4"/>
+      <rect x="96" y="197" width="128" height="33" fill="none" stroke="var(--pitch-line)" stroke-width="1.4"/>
+    </svg>`;
+  }
+
+  function renderNativeHostMenu(side) {
+    const cs = side === 'left' ? state.leftChat : state.rightChat;
+    const appTitle = side === 'left' ? '战术板' : '赛后评分';
+    return `
+      <div class="sheet-backdrop" onclick="closeHostMenu('${side}')">
+        <div class="tw-native-sheet" onclick="event.stopPropagation()">
+          <div class="tw-sh-handle"></div>
+          <button class="tw-hmenu-row" onclick="togglePinFromHost('${side}', '${appTitle}')">
+            ${cs.pinned ? '从这个对话的快捷栏去掉' : '固定到快捷栏'}
+          </button>
+          <button class="tw-hmenu-row" onclick="closeHostMenu('${side}');toast('${side}','已重新进入小程序')">
+            重新进入
+          </button>
+          <button class="tw-hmenu-row cancel" onclick="closeHostMenu('${side}')">
+            取消
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  /* 100% Exact Unmodified ChatScreen.tsx (origin/main) */
+  function renderNativeChatPhone(side) {
+    const isLeft = side === 'left';
+    const cs = isLeft ? state.leftChat : state.rightChat;
+    const groupTitle = isLeft ? 'UFS · 一队' : 'UFS 社团总群';
+    const onlineCount = isLeft ? 9 : 26;
+    const appTitle = isLeft ? '战术板' : '赛后评分';
+    const appKind = isLeft ? 'tactics' : 'ratings';
+    const appSummary = isLeft
+      ? '8人制阵型排布、轮换时段与70分钟出场时长均衡'
+      : '燃场完赛战报 AI 基准评分 + 虎扑风星级锐评与积分榜';
+
+    return `
+      <div class="tw-phone" data-mode="${state.colorMode}">
+        <div class="status-bar chat-bg">
+          <span class="num">09:41</span>
+          <div class="dynamic-island"></div>
+          <span>${SVG.statusIcons}</span>
+        </div>
+
+        <div class="tw-chat-header ${state.showScope ? 'scope-box-native' : ''}">
+          <button class="tw-ibtn32" onclick="toast('${side}','返回会话列表（现有组件 0改动）')">${twIcon('chevron-left', 24, 2.2)}</button>
+          <div class="tw-h-title-wrap">
+            <div class="tw-collab-av30">
+              <div class="tw-collab-cell">${REAL_PX.av1}</div>
+              <div class="tw-collab-cell">${REAL_PX.av2}</div>
+              <div class="tw-collab-cell">${REAL_PX.av3}</div>
+              <div class="tw-collab-cell">${REAL_PX.av4}</div>
+            </div>
+            <span class="tw-h-title">${groupTitle}</span>
+          </div>
+          <div class="tw-h-right">
+            <button class="tw-ibtn32" onclick="toast('${side}','小本本（现有组件 0改动）')">
+              ${twIcon('notebook', 22, 2)}
+              <span class="tw-nb-dot"></span>
+            </button>
+            <button class="tw-ibtn32" onclick="toast('${side}','群设置（现有组件 0改动）')">
+              ${twIcon('ellipsis', 22, 2)}
+            </button>
+          </div>
+        </div>
+
+        ${(isLeft ? state.toastLeft : state.toastRight) ? `<div class="toast-floater">${isLeft ? state.toastLeft : state.toastRight}</div>` : ''}
+
+        <div class="tw-chat-main">
+          ${state.showScope ? `<div style="position:absolute;top:12px;left:12px;z-index:22;"><span class="scope-tag native">整页现有 ChatScreen · 0 改动</span></div>` : ''}
+
+          <div class="tw-online-pill">
+            <span class="tw-online-dot"></span>
+            <span class="tw-online-txt num">${onlineCount} 人在线</span>
+          </div>
+
+          <div class="tw-msg-list">
+            <div class="tw-time-div"><span class="tw-time-pill">${isLeft ? '周五 20:15' : '周六 10:40'}</span></div>
+
+            ${isLeft ? `
+              <div class="tw-mrow">
+                <div class="tw-mav">${REAL_PX.av2}</div>
+                <div class="tw-mcol">
+                  <div class="tw-sender"><span class="tw-sender-name">郜明炅</span></div>
+                  <div class="tw-bub them">@小章鱼 查下明早踢四队咱们报了几个人，顺便把战术板排出来</div>
+                </div>
+              </div>
+
+              <div class="tw-mrow">
+                <div class="tw-mav ai">${REAL_PX.octo}</div>
+                <div class="tw-mcol wide">
+                  <div class="tw-sender"><span class="tw-sender-name">小章鱼</span><span class="tw-ai-badge">AI</span></div>
+                  <div class="tw-bub ai">
+                    <div>刚从燃场查到：明早 08:45 一队 vs 四队（秋季联赛榜首战），一队已表态 <strong>7/12 人</strong>。四队上周六陈意铭、卡卡双双戴帽，已在战术板里附好盯人参谋：</div>
+                    <div class="tw-dsl-footer">
+                      <div class="tw-dsl-title">12/19 08:45 一队 vs 四队</div>
+                      <button class="tw-dsl-row" onclick="openMiniApp('left')">
+                        <div>
+                          <div class="tw-dsl-rmain">预设阵型：${state.formation}（${state.splitMidHalf ? "4段轮换" : "上下半场2节"}）</div>
+                          <div class="tw-dsl-rmeta">首发：徐伟、郜明炅、大邱、孙懋、海星、李贞良、曾铭、宋洁</div>
+                        </div>
+                        <span style="color:var(--tw-ter);">${twIcon('chevron-right', 16)}</span>
+                      </button>
+                      <button class="tw-dsl-link" onclick="openMiniApp('left')">
+                        <span>打开战术板调阵</span>${twIcon('chevron-right', 14)}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tw-notice-center">
+                <button class="tw-notice-a" onclick="openMiniApp('left')">
+                  ${appBadgeIcon('tactics', 22)}
+                  <span class="tw-notice-txt">郜明炅 更新了 12/19 战术板与轮换</span>
+                  <span class="tw-notice-open">打开${twIcon('chevron-right', 12)}</span>
+                </button>
+              </div>
+            ` : `
+              <div class="tw-mrow">
+                <div class="tw-mav ai">${REAL_PX.octo}</div>
+                <div class="tw-mcol wide">
+                  <div class="tw-sender"><span class="tw-sender-name">小章鱼</span><span class="tw-ai-badge">AI</span></div>
+                  <div class="tw-bub ai">
+                    <div>12月12日静安周六两场战报已同步！早场一队 2:1 三队；第二场四队借调海星、宗星烨两位外援 6:2 二队（陈意铭、卡卡双戴帽）。AI 基准分已生成，来打虎扑分：</div>
+                    <div class="tw-dsl-footer">
+                      <div class="tw-dsl-title">12月12日 赛后评分 & 积分榜</div>
+                      <button class="tw-dsl-row" onclick="state.ratingTab='m2';openMiniApp('right')">
+                        <div>
+                          <div class="tw-dsl-rmain">08:45 二队 2 : 6 四队</div>
+                          <div class="tw-dsl-rmeta">陈意铭 9.8 · 卡卡 9.6 · 海星(外援助攻)</div>
+                        </div>
+                        <span style="color:var(--tw-ter);">${twIcon('chevron-right', 16)}</span>
+                      </button>
+                      <button class="tw-dsl-row" onclick="state.ratingTab='m1';openMiniApp('right')">
+                        <div>
+                          <div class="tw-dsl-rmain">07:25 三队 1 : 2 一队</div>
+                          <div class="tw-dsl-rmeta">曾铭 8.8 · 宋洁 8.7 · 孙懋 8.3 · 刘伟 8.2</div>
+                        </div>
+                        <span style="color:var(--tw-ter);">${twIcon('chevron-right', 16)}</span>
+                      </button>
+                      <button class="tw-dsl-link" onclick="openMiniApp('right')">
+                        <span>打开赛后评分与周最佳</span>${twIcon('chevron-right', 14)}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tw-notice-center">
+                <button class="tw-notice-a" onclick="openMiniApp('right')">
+                  ${appBadgeIcon('ratings', 22)}
+                  <span class="tw-notice-txt">曾铭 给 海星 打了 10 分：体力怪兽</span>
+                  <span class="tw-notice-open">打开${twIcon('chevron-right', 12)}</span>
+                </button>
+              </div>
+            `}
+
+            ${cs.extraRows.map(r =>
+              r.kind === 'me'
+                ? `<div class="tw-mrow mine"><div class="tw-mcol"><div class="tw-bub me">${r.text}</div></div></div>`
+                : r.kind === 'pin'
+                  ? `<div class="tw-notice-grey">${r.text}</div>`
+                  : `<div class="tw-notice-center"><button class="tw-notice-a" onclick="openMiniApp('${side}')">${appBadgeIcon(appKind, 22)}<span class="tw-notice-txt">${r.text}</span><span class="tw-notice-open">打开${twIcon('chevron-right', 12)}</span></button></div>`
+            ).join('')}
+          </div>
+        </div>
+
+        <div class="tw-chat-dock ${state.showScope ? 'scope-box-native' : ''}">
+          <div class="tw-qbar">
+            <button class="tw-qchip agent" onclick="toggleAgentQuiet('${side}')">
+              <span style="width:22px;height:22px;display:inline-block;">${REAL_PX.octo}</span>
+              <span class="tw-qagent-lbl">${cs.agentQuiet ? '只回 @' : '自由回话'}</span>
+            </button>
+            <span class="tw-qdiv"></span>
+            <button class="tw-qchip" onclick="setPrivateSheet('${side}', true)">
+              <span style="width:18px;height:18px;display:inline-block;">${REAL_PX.octo}</span>
+              <span>私聊小章鱼</span>
+            </button>
+            <button class="tw-qchip" onclick="toast('${side}','提醒（现有内置能力 0改动）')">
+              ${twIcon('bell', 16)}
+              <span>提醒</span>
+            </button>
+            ${cs.pinned ? `
+              <button class="tw-qchip" onclick="openMiniApp('${side}')">
+                ${appBadgeIcon(appKind, 18)}
+                <span>${appTitle}</span>
+              </button>
+            ` : ''}
+          </div>
+
+          <div class="tw-comp-row">
+            <button class="tw-cbtn44" onclick="toggleVoice('${side}')">${twIcon(cs.voiceMode ? 'keyboard' : 'mic', 20, 2)}</button>
+            ${cs.voiceMode
+              ? `<button class="tw-chold" onclick="sendVoiceSample('${side}')">按住 说话</button>`
+              : `<input class="tw-cinput" value="${cs.draft.replace(/"/g, '&quot;')}" oninput="onDraftInput('${side}', this.value)" onkeydown="if(event.key==='Enter')sendDraft('${side}')" />`
+            }
+            <button class="tw-cbtn44" onclick="toast('${side}','表情面板（现有组件 0改动）')">${twIcon('smile', 21, 2.1)}</button>
+            ${cs.draft.trim()
+              ? `<button class="tw-cbtn44 send" onclick="sendDraft('${side}')">${twIcon('send', 20, 2.4)}</button>`
+              : `<button class="tw-cbtn44" onclick="togglePlus('${side}')">${twIcon(cs.plusOpen ? 'close' : 'plus', 20, 2.2)}</button>`
+            }
+          </div>
+
+          ${cs.plusOpen ? `
+            <div class="tw-apanel">
+              <button class="tw-pitem" onclick="toast('${side}','相册（现有组件 0改动）')"><div class="tw-pbox56">${twIcon('image', 24)}</div><span class="tw-plbl">相册</span></button>
+              <button class="tw-pitem" onclick="toast('${side}','拍摄（现有组件 0改动）')"><div class="tw-pbox56">${twIcon('camera', 24)}</div><span class="tw-plbl">拍摄</span></button>
+              <button class="tw-pitem" onclick="toast('${side}','收藏（现有组件 0改动）')"><div class="tw-pbox56">${twIcon('star', 24)}</div><span class="tw-plbl">收藏</span></button>
+              <button class="tw-pitem" onclick="openMiniAppList('${side}')"><div class="tw-pbox56">${twIcon('grid', 24)}</div><span class="tw-plbl">小程序</span></button>
+            </div>
+          ` : ''}
+        </div>
+
+        ${cs.appSheetOpen ? `
+          <div class="sheet-backdrop" onclick="closeMiniAppList('${side}')">
+            <div class="tw-native-sheet" onclick="event.stopPropagation()">
+              <div class="tw-sh-handle"></div>
+              <div class="tw-mal-h">小程序</div>
+              <button class="tw-mal-row" onclick="closeMiniAppList('${side}');toast('${side}','提醒（现有内置工具 0改动）')">
+                <div class="tw-mal-ic52">${twIcon('bell', 26)}</div>
+                <div>
+                  <div style="display:flex;align-items:center;gap:6px;"><span class="tw-mal-name">提醒</span><span class="tw-mal-chip">在快捷栏</span></div>
+                  <div class="tw-mal-sum">周六开球前群内定时提醒</div>
+                </div>
+              </button>
+              <button class="tw-mal-row" onclick="closeMiniAppList('${side}');openMiniApp('${side}')">
+                ${appBadgeIcon(appKind, 52)}
+                <div>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="tw-mal-name">${appTitle}</span>
+                    ${cs.pinned ? `<span class="tw-mal-chip">在快捷栏</span>` : ''}
+                  </div>
+                  <div class="tw-mal-sum">${appSummary}</div>
+                </div>
+              </button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${cs.privateSheetOpen ? `
+          <div class="sheet-backdrop" onclick="setPrivateSheet('${side}', false)">
+            <div class="tw-native-sheet" style="padding:0;overflow:hidden;height:60%;" onclick="event.stopPropagation()">
+              <div class="tw-chat-header">
+                <button class="tw-ibtn32" onclick="setPrivateSheet('${side}', false)">${twIcon('close', 22, 2.2)}</button>
+                <div class="tw-h-title-wrap" style="gap:8px;">
+                  <div style="width:30px;height:30px;">${REAL_PX.octo}</div>
+                  <div>
+                    <div style="font-size:16px;font-weight:700;line-height:20px;">小章鱼 · 私聊</div>
+                    <div style="font-size:11px;color:var(--tw-sec);line-height:15px;">来自「${groupTitle}」</div>
+                  </div>
+                </div>
+                <button class="tw-ibtn32" onclick="setPrivateSheet('${side}', false)">${twIcon('maximize', 19, 2)}</button>
+              </div>
+              <div style="padding:14px;background:var(--tw-app);height:calc(100% - 50px);">
+                <div class="tw-mrow">
+                  <div class="tw-mav ai">${REAL_PX.octo}</div>
+                  <div class="tw-mcol">
+                    <div class="tw-bub ai">${isLeft
+                      ? '私聊内容不会进一队大群。队长想先跟我私下推演对阵四队的盯人方案，随时直接发语音或打字。'
+                      : '私聊内容不会进社团总群。可以单独问我你在燃场的历史个人进球、助攻和出勤率档案。'}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="home-indicator"></div>
+      </div>
+    `;
+  }
+
+  /* ==========================================================================
+   * LEFT MINI-APP: C2 `pitch-tactics` (Fixes #1 & #2 Applied!)
+   * ========================================================================== */
+  function renderLeftTacticsPhone() {
+    const slotDurs = state.splitMidHalf ? [18, 17, 18, 17] : [35, 35];
+    const activeSlots = state.splitMidHalf
+      ? state.slotLineups
+      : [state.slotLineups[0], state.slotLineups[2]];
+    const safeSlot = Math.min(state.activeSlot, activeSlots.length - 1);
+    const lineup = activeSlots[safeSlot];
+    const prevLineup = safeSlot > 0 ? activeSlots[safeSlot - 1] : lineup;
+    const coords = FORMATIONS[state.formation];
+    const slotLabels = state.splitMidHalf
+      ? ["上 0–18'", "上 18–35'", "下 35–53'", "下 53–70'"]
+      : ["上半场 0–35'", "下半场 35–70'"];
+
+    const pitchSelected = state.selectedPitchIdx !== null;
+    const benchSelected = state.selectedBenchId !== null;
+    const selPitchP = pitchSelected ? REAL_TEAM1.find(x => x.id === lineup[state.selectedPitchIdx]) : null;
+    const selBenchP = benchSelected ? REAL_TEAM1.find(x => x.id === state.selectedBenchId) : null;
+    const bench = REAL_TEAM1.filter(p => !lineup.includes(p.id));
+
+    let hintText = '点场上球员换位，或先点替补再点场上球员换人';
+    if (pitchSelected && selPitchP) {
+      hintText = `已选场上 #${selPitchP.num} ${selPitchP.name}：点队友换位，或点虚线替补换下`;
+    } else if (benchSelected && selBenchP) {
+      hintText = `已选替补 #${selBenchP.num} ${selBenchP.name}：请点场上要换下的球员`;
+    }
+
+    return `
+      <div class="tw-phone" data-mode="${state.colorMode}">
+        <div class="status-bar">
+          <span class="num">08:30</span>
+          <div class="dynamic-island"></div>
+          <span>${SVG.statusIcons}</span>
+        </div>
+
+        <div class="host-capsule ${state.showScope ? 'scope-box-native' : ''}">
+          <button class="hc-btn" title="宿主菜单" onclick="state.leftChat.hostMenuOpen=true;render()">${twIcon('ellipsis', 18)}</button>
+          <div class="hc-sep"></div>
+          <button class="hc-btn" title="关闭返回群聊" onclick="closeMiniApp('left')"><span class="hc-ring"><span class="hc-dot"></span></span></button>
+        </div>
+        ${state.showScope ? `<div style="position:absolute;top:83px;right:7px;z-index:35;"><span class="scope-tag native">HostCapsule 现有宿主 · 0改动</span></div>` : ''}
+        ${state.toastLeft ? `<div class="toast-floater">${state.toastLeft}</div>` : ''}
+
+        <div class="mini-canvas ${state.showScope ? 'scope-box-new' : ''}">
+          <div class="app-header">
+            <span class="app-title">战术板</span>
+            <span class="app-ctx-tag">一队分群 · 12/19 08:45 vs 四队</span>
+            ${state.showScope ? `<span class="scope-tag newapp">新增 WebView</span>` : ''}
+          </div>
+
+          <div class="app-body">
+            <!-- Opponent Intel Bar with Clear Interactive Scouting Drawer Trigger -->
+            <div class="ai-bar">
+              ${SVG.octoSmall}
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px;">
+                  <strong>燃场对阵情报 · 四队</strong>
+                  <button class="scout-pill-btn" onclick="state.scoutOpen=true;render()">
+                    ${SVG.sparkMini}<span>对手参谋</span>
+                  </button>
+                </div>
+                <div>一队已表态 <strong>7/12 人</strong>；四队上轮陈意铭+卡卡双戴帽，点右上「对手参谋」看弱点与盯人建议。</div>
+              </div>
+            </div>
+
+            <div class="sub-bar">
+              <div style="display:flex;gap:4px;">
+                ${['2-3-2', '3-3-1', '3-2-2'].map(f =>
+                  `<button class="mini-chip ${state.formation === f ? 'on' : ''} num" onclick="setForm('${f}')">${f}</button>`
+                ).join('')}
+              </div>
+              <button class="mini-chip ${state.splitMidHalf ? 'on' : ''}" onclick="toggleHalfMode()">
+                <span>${state.splitMidHalf ? "4段(含18'换人)" : "2节(35'×2)"}</span>
+              </button>
+            </div>
+
+            <div class="pill-tabs">
+              ${slotLabels.map((lbl, idx) =>
+                `<button class="pill-tab num ${safeSlot === idx ? 'active' : ''}" onclick="setSlot(${idx})">${lbl}</button>`
+              ).join('')}
+            </div>
+
+            <div class="pitch-stage">
+              ${buildPitchLines()}
+              ${lineup.map((pid, idx) => {
+                const p = REAL_TEAM1.find(x => x.id === pid);
+                const pt = coords[idx];
+                const isFresh = safeSlot > 0 && !prevLineup.includes(pid);
+                const isSel = state.selectedPitchIdx === idx;
+                const isTarget = benchSelected;
+                return `<button class="p-node ${idx === 0 ? 'gk' : ''} ${isSel ? 'selected' : ''} ${isTarget ? 'targetable' : ''}"
+                  style="left:${pt.x}%;top:${pt.y}%;"
+                  onclick="tapPitch(${idx})">
+                  <span class="p-disc num">${p.num}${isFresh ? '<span class="p-fresh-dot"></span>' : ''}</span>
+                  <span class="p-tag">${p.name}</span>
+                </button>`;
+              }).join('')}
+            </div>
+
+            <div class="swap-hint-bar ${(pitchSelected || benchSelected) ? 'active' : ''}">
+              <span>${hintText}</span>
+              ${(pitchSelected || benchSelected)
+                ? `<button style="font-weight:750;text-decoration:underline;flex-shrink:0;" onclick="cancelPitchSel()">取消</button>`
+                : ''}
+            </div>
+
+            <div class="sec-cardless">
+              <div class="sub-bar">
+                <span style="font-size:11.5px;font-weight:740;">一队本段场边替补（12人真实名册）</span>
+                <button style="font-size:11px;font-weight:730;color:var(--m-primary-text);" onclick="balanceTeam1()">一键均衡70'</button>
+              </div>
+              <div class="bench-grid">
+                ${bench.map(p => {
+                  const isThisBenchSel = state.selectedBenchId === p.id;
+                  return `
+                    <button class="bench-pill ${pitchSelected ? 'swap-ready' : ''} ${isThisBenchSel ? 'selected' : ''}" onclick="tapBench('${p.id}')">
+                      <span class="b-num num">${p.num}</span>
+                      <span>${p.name}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="sec-cardless">
+              <div class="sub-bar" style="margin-bottom:3px;">
+                <span style="font-size:11.5px;font-weight:740;">全场 70' 出场时长统计（35'×2 + 5'中休）</span>
+                <span class="num" style="font-size:10.5px;color:var(--m-sec);">12人满编</span>
+              </div>
+              ${REAL_TEAM1.slice(1, 8).map(p => {
+                const mins = activeSlots.reduce((sum, list, sIdx) => sum + (list.includes(p.id) ? slotDurs[sIdx] : 0), 0);
+                const pips = activeSlots.map(list => `<span class="s-pip ${list.includes(p.id) ? 'on' : ''}"></span>`).join('');
+                return `<div class="rot-row">
+                  <span style="display:flex;align-items:center;gap:5px;">
+                    <strong class="num" style="width:24px;color:var(--m-sec);">#${p.num}</strong>
+                    <span style="font-weight:660;">${p.name}</span>
+                    <span style="font-size:10px;color:var(--m-sec);">${p.note}</span>
+                  </span>
+                  <span style="display:flex;align-items:center;gap:7px;">
+                    <span class="num" style="font-weight:750;font-size:11.5px;">${mins}'</span>
+                    <span class="seg-4-pips">${pips}</span>
+                  </span>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Clean Single-Action Bottom Dock -->
+          <div class="app-dock">
+            <button class="btn-main" onclick="publishTacticsToChat()">${SVG.send}<span>发回一队分群确认</span></button>
+          </div>
+        </div>
+
+        <!-- Interactive Opponent Scouting Drawer ("对手参谋") -->
+        ${state.scoutOpen ? `
+          <div class="sheet-backdrop" onclick="state.scoutOpen=false;render()">
+            <div class="bottom-sheet" onclick="event.stopPropagation()">
+              <div class="sheet-handle"></div>
+              <div style="display:flex;align-items:center;gap:7px;">
+                ${SVG.octoSmall}
+                <div>
+                  <div style="font-size:14.5px;font-weight:780;">小章鱼对手参谋 · UFS 四队</div>
+                  <div style="font-size:10.5px;color:var(--m-sec);">数据源：燃场只读 MCP 历史交锋与近3轮进球时间轴</div>
+                </div>
+              </div>
+
+              <div class="scout-item">
+                <strong>1. 历史交锋占优：</strong>一队 vs 四队共 21 战 <strong>14胜 2平 5负</strong>（进64 / 失41），心理优势在一队。
+              </div>
+              <div class="scout-item">
+                <strong>2. 头号威胁（必盯双枪）：</strong>上轮四队 6:2 二队，<strong>#98 陈意铭</strong>（年度33球金靴，3球1助）与 <strong>#2 卡卡</strong>（开场 7' 闪击戴帽）包办全部 6 球，开场前 15 分钟抢攻极凶。
+              </div>
+              <div class="scout-item">
+                <strong>3. 体能与后程弱点：</strong>四队上轮本队仅到 6 人（借 2 名外援凑齐），且在<strong>下半场 50'、65' 连续丢球</strong>，后半程回防速度下降明显。
+              </div>
+
+              <button class="scout-plan-btn" onclick="applyAntiTeam4Plan()">
+                <div>
+                  <div style="font-size:12.5px;font-weight:780;color:var(--m-primary-text);">一键套用参谋阵型：3-3-1 先稳后冲</div>
+                  <div style="font-size:10.5px;color:var(--m-sec);margin-top:1px;">上半场郜明炅+大邱+Ajax三后卫锁死双枪，下半场换生力军反击</div>
+                </div>
+                <span style="color:var(--m-primary-text);font-weight:800;font-size:12px;">套用 ›</span>
+              </button>
+
+              <button class="btn-ghost" style="width:100%;" onclick="state.scoutOpen=false;render()">关闭参谋</button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${state.leftChat.hostMenuOpen ? renderNativeHostMenu('left') : ''}
+        <div class="home-indicator"></div>
+      </div>
+    `;
+  }
+
+  /* ==========================================================================
+   * RIGHT MINI-APP: C2 `match-ratings` (Fixes #3 & #4 Applied!)
+   * ========================================================================== */
+  function renderRightRatingsPhone() {
+    const tab = state.ratingTab;
+
+    if (tab === 'totw') {
+      const isAutumn = state.standingsKind === 'autumn';
+      const rows = isAutumn
+        ? [
+            { r: 1, t: '一队', p: 2, wdl: '2/0/0', gfga: '8/1', gd: '+7', pts: 6 },
+            { r: 2, t: '四队', p: 2, wdl: '1/1/0', gfga: '9/5', gd: '+4', pts: 4 },
+            { r: 3, t: '三队', p: 2, wdl: '0/1/1', gfga: '4/5', gd: '-1', pts: 1 },
+            { r: 4, t: '二队', p: 2, wdl: '0/0/2', gfga: '2/12', gd: '-10', pts: 0 }
+          ]
+        : [
+            { r: 1, t: '一队', p: 34, wdl: '18/4/12', gfga: '93/69', gd: '+24', pts: '57*' },
+            { r: 2, t: '二队', p: 34, wdl: '16/7/11', gfga: '83/91', gd: '-8',  pts: '54*' },
+            { r: 3, t: '四队', p: 34, wdl: '13/6/15', gfga: '103/99', gd: '+4', pts: '45' },
+            { r: 4, t: '三队', p: 34, wdl: '10/5/19', gfga: '81/101', gd: '-20', pts: '34*' }
+          ];
+
+      return `
+        <div class="tw-phone" data-mode="${state.colorMode}">
+          <div class="status-bar"><span class="num">11:20</span><div class="dynamic-island"></div><span>${SVG.statusIcons}</span></div>
+          <div class="host-capsule ${state.showScope ? 'scope-box-native' : ''}">
+            <button class="hc-btn" onclick="state.rightChat.hostMenuOpen=true;render()">${twIcon('ellipsis', 18)}</button>
+            <div class="hc-sep"></div>
+            <button class="hc-btn" onclick="closeMiniApp('right')"><span class="hc-ring"><span class="hc-dot"></span></span></button>
+          </div>
+          ${state.toastRight ? `<div class="toast-floater">${state.toastRight}</div>` : ''}
+
+          <div class="mini-canvas ${state.showScope ? 'scope-box-new' : ''}">
+            <div class="app-header">
+              <span class="app-title">周最佳 & 真实榜单</span>
+              <span class="app-ctx-tag">UFS 社团总群</span>
+            </div>
+
+            <div class="app-body">
+              <div class="pill-tabs">
+                <button class="pill-tab" onclick="setRTab('m2')">08:45 二队2:6四队</button>
+                <button class="pill-tab" onclick="setRTab('m1')">07:25 三队1:2一队</button>
+                <button class="pill-tab active" onclick="setRTab('totw')">周最佳 & 榜</button>
+              </div>
+
+              <div class="sub-bar">
+                <span style="font-size:12px;font-weight:760;">12月12日 静安周六最佳 8 人阵</span>
+                <span class="tag-badge honey">AI + 虎扑合评</span>
+              </div>
+
+              <div class="pitch-stage" style="height:218px;">
+                ${buildPitchLines()}
+                ${[
+                  { x:50, y:86, s:'8.8', n:'一队·徐伟', gk:true },
+                  { x:28, y:66, s:'8.9', n:'一队·李贞良' },
+                  { x:72, y:66, s:'8.7', n:'四队·牛' },
+                  { x:19, y:45, s:'9.0', n:'一队·海星(外援)' },
+                  { x:50, y:49, s:'8.9', n:'一队·孙懋' },
+                  { x:81, y:45, s:'9.1', n:'一队·曾铭' },
+                  { x:33, y:21, s:'9.6', n:'四队·卡卡(3球)' },
+                  { x:67, y:21, s:'9.8', n:'四队·陈意铭(3球)' }
+                ].map(item => `
+                  <div class="p-node ${item.gk ? 'gk' : ''}" style="left:${item.x}%;top:${item.y}%;">
+                    <span class="p-disc num" style="font-size:10.5px;">${item.s}</span>
+                    <span class="p-tag">${item.n}</span>
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="sec-cardless">
+                <div class="sub-bar" style="margin-bottom:6px;">
+                  <span style="font-size:12px;font-weight:760;">UFS 燃场同步积分榜</span>
+                  <div style="display:flex;gap:4px;">
+                    <button class="mini-chip ${isAutumn ? 'on' : ''}" onclick="setStKind('autumn')">秋季联赛</button>
+                    <button class="mini-chip ${!isAutumn ? 'on' : ''}" onclick="setStKind('annual')">2026年度总榜</button>
+                  </div>
+                </div>
+                <table class="st-tbl num">
+                  <thead><tr><th>排名/球队</th><th>场</th><th>胜/平/负</th><th>进/失</th><th>净胜</th><th>积分</th></tr></thead>
+                  <tbody>
+                    ${rows.map(r => `<tr>
+                      <td><strong>${r.r}. ${r.t}</strong></td><td>${r.p}</td><td>${r.wdl}</td><td>${r.gfga}</td><td>${r.gd}</td><td><strong>${r.pts}</strong></td>
+                    </tr>`).join('')}
+                  </tbody>
+                </table>
+                ${!isAutumn ? `<div style="font-size:10px;color:var(--m-sec);margin-top:5px;">* 注：一队、二队、三队均含 3月28日裁判装备未带扣 1 分记录</div>` : ''}
+              </div>
+            </div>
+
+            <!-- Page-level share CTA ONLY appears on the Weekly Best & Standings page -->
+            <div class="app-dock">
+              <button class="btn-main" onclick="state.posterOpen=true;render()">${SVG.trophy}<span>生成微信群拉新战报卡</span></button>
+            </div>
+          </div>
+
+          ${state.posterOpen ? `
+            <div class="sheet-backdrop" onclick="state.posterOpen=false;render()">
+              <div class="bottom-sheet" onclick="event.stopPropagation()">
+                <div class="sheet-handle"></div>
+                <div style="font-size:14.5px;font-weight:780;text-align:center;">UFS 12月12日 静安周六战报海报</div>
+                <div style="padding:12px;border-radius:14px;background:var(--tw-surface);border:1.3px solid #36325A;display:flex;flex-direction:column;gap:6px;">
+                  <div style="font-size:10.5px;color:var(--m-sec);font-weight:700;">UFS 2026 秋季联赛 · 静安青年体育公园</div>
+                  <div class="num" style="font-size:14px;font-weight:820;">07:25 三队 1:2 一队 ｜ 08:45 二队 2:6 四队</div>
+                  <div style="font-size:11.5px;line-height:1.45;">全场最高分：<strong>#98陈意铭 9.8</strong>（3球1助）· <strong>#2卡卡 9.6</strong>（3球）· <strong>#105海星 9.6</strong>（连踢两场外援助攻）</div>
+                  <div style="font-size:10.5px;color:var(--m-primary-text);font-weight:700;padding-top:5px;border-top:1px dashed var(--m-line);">来 Twoo「UFS 社团总群」看完整虎扑锐评与周最佳 8 人阵</div>
+                </div>
+                <button class="btn-main" style="width:100%;" onclick="state.posterOpen=false;toast('right','已生成战报海报，可直接发微信群拉新！')">保存海报发微信群</button>
+              </div>
+            </div>
+          ` : ''}
+          ${state.rightChat.hostMenuOpen ? renderNativeHostMenu('right') : ''}
+          <div class="home-indicator"></div>
+        </div>
+      `;
+    }
+
+    const isM2 = tab === 'm2';
+    const list = isM2 ? state.m2Players : state.m1Players;
+    const modalP = state.modalPid ? list.find(x => x.id === state.modalPid) : null;
+
+    return `
+      <div class="tw-phone" data-mode="${state.colorMode}">
+        <div class="status-bar"><span class="num">11:15</span><div class="dynamic-island"></div><span>${SVG.statusIcons}</span></div>
+        <div class="host-capsule ${state.showScope ? 'scope-box-native' : ''}">
+          <button class="hc-btn" title="宿主菜单" onclick="state.rightChat.hostMenuOpen=true;render()">${twIcon('ellipsis', 18)}</button>
+          <div class="hc-sep"></div>
+          <button class="hc-btn" title="关闭返回群聊" onclick="closeMiniApp('right')"><span class="hc-ring"><span class="hc-dot"></span></span></button>
+        </div>
+        ${state.showScope ? `<div style="position:absolute;top:83px;right:7px;z-index:35;"><span class="scope-tag native">HostCapsule 现有宿主 · 0改动</span></div>` : ''}
+        ${state.toastRight ? `<div class="toast-floater">${state.toastRight}</div>` : ''}
+
+        <div class="mini-canvas ${state.showScope ? 'scope-box-new' : ''}">
+          <div class="app-header">
+            <span class="app-title">赛后评分</span>
+            <span class="app-ctx-tag">总群 · 12月12日真实战报</span>
+            ${state.showScope ? `<span class="scope-tag newapp">新增 WebView</span>` : ''}
+          </div>
+
+          <!-- No redundant/ambiguous bottom dock on Match Rating tabs! -->
+          <div class="app-body no-dock">
+            <div class="pill-tabs">
+              <button class="pill-tab ${isM2 ? 'active' : ''}" onclick="setRTab('m2')">08:45 二队2:6四队</button>
+              <button class="pill-tab ${!isM2 ? 'active' : ''}" onclick="setRTab('m1')">07:25 三队1:2一队</button>
+              <button class="pill-tab" onclick="setRTab('totw')">周最佳 & 榜</button>
+            </div>
+
+            <div class="scoreboard-open">
+              <div class="sb-teams">
+                <div class="sb-team-col">
+                  <span class="sb-tname">${isM2 ? 'UFS 二队' : 'UFS 三队'}</span>
+                  <span class="sb-tsub">${isM2 ? '豹哥·PP下半场破门' : "刘伟69'扳回一城"}</span>
+                </div>
+                <div class="num">
+                  <div class="sb-big-score">${isM2 ? '2 : 6' : '1 : 2'}</div>
+                  <div class="sb-halves">${isM2 ? "上35' 0:3 · 下35' 2:3" : "上35' 0:2 · 下35' 1:0"}</div>
+                </div>
+                <div class="sb-team-col right">
+                  <span class="sb-tname">${isM2 ? 'UFS 四队' : 'UFS 一队'}</span>
+                  <span class="sb-tsub">${isM2 ? '陈意铭·卡卡双戴帽' : '宋洁·曾铭上半场建功'}</span>
+                </div>
+              </div>
+              <div class="timeline-open num">
+                ${isM2
+                  ? `<span>7' 38' 59' 卡卡</span><span>14'(海星助) 30' 45'(宗星烨助) 陈意铭</span><span>50' 豹哥</span><span>65' PP</span>`
+                  : `<span>11' 宋洁(孙懋助)</span><span>31' 曾铭(李贞良助)</span><span>69' 刘伟(蒋邈闻助)</span>`}
+              </div>
+            </div>
+
+            <div class="ai-bar">
+              ${SVG.octoSmall}
+              <div style="flex:1;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px;">
+                  <strong>小章鱼 AI 基准分已就绪</strong>
+                  <button style="font-size:10.5px;font-weight:730;color:var(--m-primary-text);" onclick="state.formulaOpen=true;render()">计分逻辑</button>
+                </div>
+                <div>
+                  ${isM2
+                    ? '四队借 <strong>#105海星</strong>、<strong>#100宗星烨</strong> 两名外援各送1助，陈意铭与卡卡双双戴帽！点对应球员或裁判行即可打分：'
+                    : "一队上半场连下两城；三队未提报完整出勤名单，已从进球事件自动补全 <strong>#41刘伟、#5蒋邈闻</strong> 评分席位："}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              ${list.map(p => `
+                <div class="p-rate-row" onclick="openModal('${p.id}')">
+                  <div class="pr-top">
+                    <div class="pr-ident">
+                      <div>${p.team === '裁判' ? SVG.whistle : renderJerseySvg(p.team, p.num)}</div>
+                      <div>
+                        <div class="pr-name-row">
+                          <span class="pr-name">${p.name}</span>
+                          <span class="pr-pos">${p.team === '裁判' ? p.pos : `${p.team}#${p.num} · ${p.pos}`}</span>
+                          <span class="tag-badge ${p.tagTone}">${p.topTag}</span>
+                        </div>
+                        <div style="font-size:10.5px;color:var(--m-sec);margin-top:1px;">${p.events}</div>
+                      </div>
+                    </div>
+                    <div class="dual-pill-group num">
+                      <div class="score-ai-quiet">
+                        <span class="sc-k">AI分</span>
+                        <span class="sc-v">${p.aiScore.toFixed(1)}</span>
+                      </div>
+                      <div class="score-crowd-stamp">
+                        <span class="sc-k">虎扑分</span>
+                        <span class="sc-v">${getCrowdVal(p)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="pr-quote-line">
+                    <span>“${p.quote}”</span>
+                    <span class="rate-act-link ${p.myVote ? 'voted' : ''}">${p.myVote ? `已评 ${p.myVote}` : '打分'}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        ${modalP ? renderModal(modalP) : ''}
+        ${state.formulaOpen ? `
+          <div class="sheet-backdrop" onclick="state.formulaOpen=false;render()">
+            <div class="bottom-sheet" onclick="event.stopPropagation()">
+              <div class="sheet-handle"></div>
+              <div style="font-size:14.5px;font-weight:780;">AI 基准分 & 虎扑众评计分逻辑</div>
+              <div class="scout-item">
+                <strong>AI 数据基准分（燃场完赛自动生成）：</strong><br/>
+                出场基准 <strong>7.0</strong> + 进球/致胜球加成（<strong>+0.8~1.2/球</strong>）+ 助攻（<strong>+0.6/次</strong>）+ 胜场/防线零封（<strong>+0.4</strong>）− 红黄牌扣分，最高 9.9。
+              </div>
+              <div class="scout-item">
+                <strong>虎扑众评分（总群跨队互评）：</strong><br/>
+                社团总群成员按 <strong>2 / 4 / 6 / 8 / 10</strong> 五档打星并附一句话锐评，实时取算术均值；周最佳 8 人阵按「AI分 40% + 虎扑众评 60%」综合选出。
+              </div>
+              <button class="btn-main" style="width:100%;" onclick="state.formulaOpen=false;render()">知道了</button>
+            </div>
+          </div>
+        ` : ''}
+        ${state.rightChat.hostMenuOpen ? renderNativeHostMenu('right') : ''}
+        <div class="home-indicator"></div>
+      </div>
+    `;
+  }
+
+  function renderModal(p) {
+    const tiers = [
+      { s: 2, l: '灾难' }, { s: 4, l: '梦游' }, { s: 6, l: '常规' }, { s: 8, l: '大腿' }, { s: 10, l: '封神' }
+    ];
+    const tags = ['帽子戏法', '最强雇佣兵', '关键先生', '防守铁闸', '静安科里纳'];
+    return `
+      <div class="sheet-backdrop" onclick="closeModal()">
+        <div class="bottom-sheet" onclick="event.stopPropagation()">
+          <div class="sheet-handle"></div>
+          <div style="font-size:14.5px;font-weight:780;">给 ${p.name} 打虎扑星级</div>
+          <div style="font-size:11px;color:var(--m-sec);margin-top:-6px;">AI 基准 ${p.aiScore.toFixed(1)}：${p.aiReason}</div>
+          <div class="tier-5-grid num">
+            ${tiers.map(t => `
+              <button class="tier-btn ${state.draftScore === t.s ? 'active' : ''}" onclick="pickScore(${t.s})">
+                <span class="tier-num">${t.s}</span><span class="tier-lbl">${t.l}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${tags.map(tg => `<button class="mini-chip ${state.draftTag === tg ? 'on' : ''}" onclick="pickTag('${tg}')">${tg}</button>`).join('')}
+          </div>
+          <input class="sheet-input" placeholder="写一句虎扑锐评..." value="${state.draftComment.replace(/"/g, '&quot;')}" oninput="state.draftComment=this.value" />
+          <div style="display:flex;gap:8px;">
+            <button class="btn-ghost" onclick="closeModal()">取消</button>
+            <button class="btn-main" onclick="saveVote('${p.id}')">提交评分上墙</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function render() {
+    const bothApp = state.leftScreen === 'app' && state.rightScreen === 'app';
+    const bothChat = state.leftScreen === 'chat' && state.rightScreen === 'chat';
+
+    document.getElementById('studioRoot').innerHTML = `
+      <div class="studio-bar">
+        <div class="sb-row1">
+          <div class="sb-brand">
+            <div class="sb-octo-box">${REAL_PX.octo}</div>
+            <div>
+              <h2 class="sb-title">UFS (United Football Storm) 燃场真实数据实装 · C2 轻手账无卡版全链路交互稿</h2>
+              <p class="sb-sub">左机：一队分群「战术板」（双向点选换人 + 燃场对手参谋抽屉）｜ 右机：社团总群「赛后评分」（12/12 双场 AI+虎扑评分 & 周最佳榜单）</p>
+            </div>
+          </div>
+          <button class="scope-btn ${state.showScope ? 'on' : ''}" onclick="state.showScope=!state.showScope;render()">
+            <span>${state.showScope ? '● 改动边界框线：已显示' : '○ 显示改动边界框线'}</span>
+          </button>
+        </div>
+
+        <div class="sb-row2">
+          <div class="ctrl-group">
+            <span class="ctrl-lbl">视图切换：</span>
+            <div class="seg-bar">
+              <button class="seg-item ${bothApp ? 'active' : ''}" onclick="state.leftScreen='app';state.rightScreen='app';render()">
+                小程序内页（本次新增 · C2 轻手账无卡版）
+              </button>
+              <button class="seg-item ${bothChat ? 'active' : ''}" onclick="state.leftScreen='chat';state.rightScreen='chat';render()">
+                群聊与入口（100% 现有 App 组件 · 0 改动）
+              </button>
+            </div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-lbl">外观：</span>
+            <div class="seg-bar neutral">
+              <button class="seg-item ${state.colorMode === 'light' ? 'active' : ''}" onclick="state.colorMode='light';render()">浅色暖纸</button>
+              <button class="seg-item ${state.colorMode === 'dark' ? 'active' : ''}" onclick="state.colorMode='dark';render()">墨岚深色</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      ${state.showScope ? `
+        <div class="scope-legend">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <span class="sl-pill native">绿虚线 = 100% 现有客户端组件（0 改动：ChatScreen / CardRenderer DSL / MiniAppNoticeRow / QuickBar / Composer / HostCapsule）</span>
+            <span class="sl-pill newapp">紫虚线 = 本次新增小程序 WebView 画布（pitch-tactics & match-ratings）</span>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="dual-stage">
+        <div class="phone-col">
+          <div class="col-caption">
+            <div>
+              <span class="cap-pill sub">分群小程序 · pitch-tactics</span>
+              <h3 class="cap-h3">一队分群：12/19 踢四队排阵</h3>
+              <p class="cap-p">点替补或场上球员均需两步确认互换；点「对手参谋」看四队数据</p>
+            </div>
+            <div class="seg-bar neutral">
+              <button class="seg-item ${state.leftScreen === 'chat' ? 'active' : ''}" onclick="state.leftScreen='chat';render()">群聊</button>
+              <button class="seg-item ${state.leftScreen === 'app' ? 'active' : ''}" onclick="state.leftScreen='app';render()">小程序</button>
+            </div>
+          </div>
+          ${state.leftScreen === 'chat' ? renderNativeChatPhone('left') : renderLeftTacticsPhone()}
+        </div>
+
+        <div class="phone-col">
+          <div class="col-caption">
+            <div>
+              <span class="cap-pill">总群小程序 · match-ratings</span>
+              <h3 class="cap-h3">社团总群：12/12 双场 AI+虎扑评分</h3>
+              <p class="cap-p">点每位球员/裁判行精准打分；切顶部「周最佳 & 榜」看榜单与海报</p>
+            </div>
+            <div class="seg-bar neutral">
+              <button class="seg-item ${state.rightScreen === 'chat' ? 'active' : ''}" onclick="state.rightScreen='chat';render()">群聊</button>
+              <button class="seg-item ${state.rightScreen === 'app' ? 'active' : ''}" onclick="state.rightScreen='app';render()">小程序</button>
+            </div>
+          </div>
+          ${state.rightScreen === 'chat' ? renderNativeChatPhone('right') : renderRightRatingsPhone()}
+        </div>
+      </div>
+    `;
+  }
+
+  /* Native Host & Chat Handlers */
+  window.openMiniApp = (side) => {
+    if (side === 'left') { state.leftChat.plusOpen = false; state.leftScreen = 'app'; }
+    else { state.rightChat.plusOpen = false; state.rightScreen = 'app'; }
+    render();
+  };
+  window.closeMiniApp = (side) => {
+    if (side === 'left') state.leftScreen = 'chat';
+    else state.rightScreen = 'chat';
+    render();
+  };
+  window.closeHostMenu = (side) => {
+    (side === 'left' ? state.leftChat : state.rightChat).hostMenuOpen = false;
+    render();
+  };
+  window.togglePinFromHost = (side, appTitle) => {
+    const cs = side === 'left' ? state.leftChat : state.rightChat;
+    cs.pinned = !cs.pinned;
+    cs.hostMenuOpen = false;
+    cs.extraRows.push({
+      kind: 'pin',
+      text: cs.pinned ? `已将「${appTitle}」固定到这个对话的快捷栏` : `已从这个对话的快捷栏去掉「${appTitle}」`
+    });
+    toast(side, cs.pinned ? '已固定到快捷栏' : '已从快捷栏去掉');
+  };
+  window.toggleAgentQuiet = (side) => {
+    const cs = side === 'left' ? state.leftChat : state.rightChat;
+    cs.agentQuiet = !cs.agentQuiet;
+    render();
+  };
+  window.toggleVoice = (side) => {
+    const cs = side === 'left' ? state.leftChat : state.rightChat;
+    cs.voiceMode = !cs.voiceMode;
+    cs.plusOpen = false;
+    render();
+  };
+  window.sendVoiceSample = (side) => {
+    const cs = side === 'left' ? state.leftChat : state.rightChat;
+    cs.extraRows.push({
+      kind: 'me',
+      text: side === 'left' ? '明早踢四队上半场先稳住防守，下半场把体力好的换上去冲' : '今天海星连踢两场还助攻，必须给满分10分！'
+    });
+    toast(side, '已发送语音消息');
+  };
+  window.onDraftInput = (side, val) => {
+    const cs = side === 'left' ? state.leftChat : state.rightChat;
+    const prev = Boolean(cs.draft.trim());
+    const next = Boolean(val.trim());
+    cs.draft = val;
+    if (prev !== next) render();
+  };
+  window.sendDraft = (side) => {
+    const cs = side === 'left' ? state.leftChat : state.rightChat;
+    if (!cs.draft.trim()) return;
+    cs.extraRows.push({ kind: 'me', text: cs.draft.trim() });
+    cs.draft = '';
+    render();
+  };
+  window.togglePlus = (side) => {
+    const cs = side === 'left' ? state.leftChat : state.rightChat;
+    cs.plusOpen = !cs.plusOpen;
+    cs.voiceMode = false;
+    render();
+  };
+  window.openMiniAppList = (side) => {
+    const cs = side === 'left' ? state.leftChat : state.rightChat;
+    cs.plusOpen = false;
+    cs.appSheetOpen = true;
+    render();
+  };
+  window.closeMiniAppList = (side) => {
+    (side === 'left' ? state.leftChat : state.rightChat).appSheetOpen = false;
+    render();
+  };
+  window.setPrivateSheet = (side, open) => {
+    (side === 'left' ? state.leftChat : state.rightChat).privateSheetOpen = open;
+    render();
+  };
+
+  /* Tactics Board Handlers (Fix #1: Bidirectional Explicit 2-Step Swap + Fix #2: Opponent Scout Sheet) */
+  window.setForm = (f) => { state.formation = f; render(); };
+  window.toggleHalfMode = () => {
+    state.splitMidHalf = !state.splitMidHalf;
+    state.activeSlot = 0;
+    state.selectedPitchIdx = null;
+    state.selectedBenchId = null;
+    render();
+  };
+  window.setSlot = (i) => {
+    state.activeSlot = i;
+    state.selectedPitchIdx = null;
+    state.selectedBenchId = null;
+    render();
+  };
+  window.cancelPitchSel = () => {
+    state.selectedPitchIdx = null;
+    state.selectedBenchId = null;
+    render();
+  };
+
+  window.tapPitch = (idx) => {
+    const rIdx = state.splitMidHalf ? state.activeSlot : (state.activeSlot === 0 ? 0 : 2);
+    const lineup = state.slotLineups[rIdx];
+
+    // If a bench player was selected first, tapping this pitch player completes the substitution!
+    if (state.selectedBenchId !== null) {
+      const outP = REAL_TEAM1.find(x => x.id === lineup[idx]);
+      const inP = REAL_TEAM1.find(x => x.id === state.selectedBenchId);
+      lineup[idx] = state.selectedBenchId;
+      state.selectedBenchId = null;
+      state.selectedPitchIdx = null;
+      toast('left', `本段由 #${inP.num}${inP.name} 换下 #${outP.num}${outP.name}`);
+      return;
+    }
+
+    if (state.selectedPitchIdx === null) {
+      state.selectedPitchIdx = idx;
+      render();
+    } else if (state.selectedPitchIdx === idx) {
+      state.selectedPitchIdx = null;
+      render();
+    } else {
+      const a = state.selectedPitchIdx;
+      const tmp = lineup[a]; lineup[a] = lineup[idx]; lineup[idx] = tmp;
+      state.selectedPitchIdx = null;
+      toast('left', '已互换场上站位');
+    }
+  };
+
+  window.tapBench = (pid) => {
+    const rIdx = state.splitMidHalf ? state.activeSlot : (state.activeSlot === 0 ? 0 : 2);
+    const lineup = state.slotLineups[rIdx];
+
+    // If a pitch player was selected first, tapping this bench player completes the substitution!
+    if (state.selectedPitchIdx !== null) {
+      const tIdx = state.selectedPitchIdx;
+      const outP = REAL_TEAM1.find(x => x.id === lineup[tIdx]);
+      const inP = REAL_TEAM1.find(x => x.id === pid);
+      lineup[tIdx] = pid;
+      state.selectedPitchIdx = null;
+      state.selectedBenchId = null;
+      toast('left', `本段由 #${inP.num}${inP.name} 换下 #${outP.num}${outP.name}`);
+      return;
+    }
+
+    // Otherwise, DO NOT randomly replace anyone — select/deselect this bench player and prompt user to pick who comes off!
+    state.selectedBenchId = state.selectedBenchId === pid ? null : pid;
+    render();
+  };
+
+  window.applyAntiTeam4Plan = () => {
+    state.formation = '3-3-1';
+    state.splitMidHalf = true;
+    state.activeSlot = 0;
+    state.slotLineups = [
+      ['xuwei', 'gao', 'daqiu', 'ajax', 'sunmao', 'haixing', 'lizl', 'zeng'],
+      ['xuwei', 'gao', 'daqiu', 'ajax', 'david', 'haixing', 'allen', 'song'],
+      ['xuwei', 'gao', 'daqiu', 'sunmao', 'david', 'lizl', 'zeng', 'song'],
+      ['xuwei', 'daqiu', 'ajax', 'sunmao', 'haixing', 'allen', 'zeng', 'merc']
+    ];
+    state.selectedPitchIdx = null;
+    state.selectedBenchId = null;
+    state.scoutOpen = false;
+    toast('left', '已套用 3-3-1 先稳防反方案（三后卫盯防陈意铭+卡卡）');
+  };
+
+  window.balanceTeam1 = () => {
+    state.splitMidHalf = true;
+    state.slotLineups = [
+      ['xuwei', 'gao', 'daqiu', 'sunmao', 'haixing', 'lizl', 'zeng', 'song'],
+      ['xuwei', 'gao', 'ajax', 'david', 'allen', 'merc', 'zeng', 'song'],
+      ['xuwei', 'daqiu', 'ajax', 'sunmao', 'david', 'lizl', 'allen', 'merc'],
+      ['xuwei', 'gao', 'daqiu', 'sunmao', 'haixing', 'lizl', 'allen', 'merc']
+    ];
+    state.selectedPitchIdx = null;
+    state.selectedBenchId = null;
+    toast('left', "已按 70' 均衡一队 12 人出场时长");
+  };
+
+  window.publishTacticsToChat = () => {
+    state.leftChat.extraRows.push({
+      kind: 'data',
+      text: `郜明炅 发布了 ${state.formation} 首发与轮换方案`
+    });
+    toast('left', '已发回 UFS·一队分群（点右上 ⊙ 可查看群内回流条）');
+  };
+
+  window.setRTab = (t) => { state.ratingTab = t; state.modalPid = null; render(); };
+  window.setStKind = (k) => { state.standingsKind = k; render(); };
+  window.openModal = (id) => {
+    const list = state.ratingTab === 'm2' ? state.m2Players : state.m1Players;
+    const p = list.find(x => x.id === id);
+    state.modalPid = id;
+    state.draftScore = p.myVote || 10;
+    state.draftComment = '';
+    render();
+  };
+  window.closeModal = () => { state.modalPid = null; render(); };
+  window.pickScore = (s) => { state.draftScore = s; render(); };
+  window.pickTag = (tg) => { state.draftTag = tg; render(); };
+  window.saveVote = (id) => {
+    const list = state.ratingTab === 'm2' ? state.m2Players : state.m1Players;
+    const p = list.find(x => x.id === id);
+    p.myVote = state.draftScore;
+    p.topTag = state.draftTag;
+    if (state.draftComment.trim()) p.quote = state.draftComment.trim();
+    state.modalPid = null;
+    state.rightChat.extraRows.push({
+      kind: 'data',
+      text: `你给 ${p.name} 打了 ${p.myVote} 分：${p.topTag}`
+    });
+    toast('right', `已给 ${p.name} 提交 ${p.myVote} 分与锐评`);
+  };
+
+  render();
+</script>
+</body>
+</html>
